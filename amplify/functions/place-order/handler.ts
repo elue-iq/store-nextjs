@@ -480,7 +480,8 @@ async function placeOrderHandler(event: PlaceOrderEvent) {
   // The customer pays now with Qi Card (customers only; the team records prepaid orders by hand).
   // Pays on Qi's page: live only while the gateway is on (site.qiGateway); test branches pay
   // in Qi's sandbox (site.qiSandboxOnTest).
-  const online = !isTeam && (site.qiGateway || (!PRODUCTION && site.qiSandboxOnTest)) && Boolean(args.payOnline);
+  const online =
+    !isTeam && (site.qiGateway || (!PRODUCTION && site.qiSandboxOnTest) || site.qiTestPhones.includes(callerPhone)) && Boolean(args.payOnline);
   // Pays by transfer to ÉLUE's Qi Card account (receipt on WhatsApp; the team marks it paid).
   const transfer = !isTeam && !online && Boolean(args.payTransfer);
   const qi = qiFor(PRODUCTION, env as unknown as Record<string, string>);
@@ -1125,11 +1126,17 @@ async function qiNotification(event: UrlEvent) {
 }
 
 // qiCheck (team only): which of the stored Qi values does Qi accept? Prints answers, never values.
-async function qiCheck(event: { identity: unknown }) {
+async function qiCheck(event: { identity: unknown; arguments?: { host?: string } }) {
   const identity = event.identity as AppSyncIdentityCognito | null;
   if (!(identity?.groups ?? []).includes("ADMINS")) throw new Error("forbidden");
   const stored = qiConfig(env as unknown as Record<string, string>);
   if (!stored) return JSON.stringify({ error: "stored Qi values incomplete" });
+  // Optional: try the stored login against another Qi host (only *.qi.iq), e.g. api.qi.iq.
+  const asked = String(event.arguments?.host ?? "").trim().replace(/\/api\/v1\/?$/, "").replace(/\/$/, "");
+  if (asked) {
+    if (!/^https:\/\/[a-z0-9.-]+\.qi\.iq$/i.test(asked)) return JSON.stringify({ error: "host must be https://*.qi.iq" });
+    stored.host = asked;
+  }
   const host = stored.host;
   const out: Record<string, string> = { host };
   out["stored login + stored terminal"] = await qiProbe(stored);

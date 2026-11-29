@@ -23,6 +23,9 @@ export const site = {
   // Super Qi where Qi turns it on for our terminal). Off: Qi answers «qi_9 TERMINAL_NOT_FOUND»
   // for the live terminal. Turn on once Qi activates it.
   qiGateway: false,
+  // Live-site pilot while qiGateway is off: only these customers (9647XXXXXXXXX) see and can use
+  // «الدفع الآن» (Qi card; Super Qi too if Qi enables it on the terminal). Everyone else keeps the transfer.
+  qiTestPhones: ["9647865700077"] as string[],
   // Test branches (dev, local) always offer it, paying in Qi's public sandbox (lib/qi.ts).
   qiSandboxOnTest: true,
   // Meanwhile the customer can transfer to ÉLUE's Qi Card account and send the receipt
