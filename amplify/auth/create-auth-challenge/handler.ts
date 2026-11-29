@@ -28,6 +28,9 @@ async function sendWhatsApp(phoneDigits: string, code: string) {
     console.error("OTPIQ failed", res.status, body.slice(0, 300));
     throw new Error("send_failed");
   }
+  // OTPIQ's reply (message id, credit left…), so a code that never arrives can be traced.
+  const reply = await res.text().catch(() => "");
+  console.log("OTPIQ accepted", res.status, `…${phoneDigits.slice(-4)}`, reply.split(code).join("****").slice(0, 400));
 }
 
 export const handler: CreateAuthChallengeTriggerHandler = async (event) => {

@@ -19,12 +19,21 @@ export const site = {
   linkedinUrl: "",
   // Shown on the order page. Change it if you start taking online payments.
   paymentNote: "الدفع نقداً عند الاستلام",
-  // Qi Card gateway (the customer pays on Qi's page). Off: Qi refuses our terminal
-  // («qi_9: Unknown terminal»). Turn on once Qi activates it.
+  // Qi Card gateway on the live site (the customer pays on Qi's page: card, or Pay with
+  // Super Qi where Qi turns it on for our terminal). Off: Qi answers «qi_9 TERMINAL_NOT_FOUND»
+  // for the live terminal. Turn on once Qi activates it.
   qiGateway: false,
+  // Live-site pilot while qiGateway is off: only these customers (9647XXXXXXXXX) see and can use
+  // «الدفع الآن» (Qi card; Super Qi too if Qi enables it on the terminal). Everyone else keeps the transfer.
+  qiTestPhones: ["9647865700077"] as string[],
+  // Test branches (dev, local) always offer it, paying in Qi's public sandbox (lib/qi.ts).
+  qiSandboxOnTest: true,
   // Meanwhile the customer can transfer to ÉLUE's Qi Card account and send the receipt
   // on WhatsApp; the team then marks the order paid.
   qiTransfer: { account: "9327909439", holder: "SADEQ ALI" },
+  // A thank-you for turning on notifications (the customer's web app): a one-use code, free
+  // delivery on the next order. Off on the live site until switched on; always on test branches.
+  appGift: { enabled: false, code: "ELUEAPP", title: "توصيل مجاني" },
   // Printed on every courier label (note), sent to Telegram, and shown to the customer.
   courierNote: "يرجى التأكد من الطلب عند الاستلام",
   // A customer must review their latest delivered order before ordering again
