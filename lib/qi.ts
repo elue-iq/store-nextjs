@@ -187,3 +187,15 @@ export function verifyNotification(body: QiPayment, signatureBase64: string, pub
     return false;
   }
 }
+
+// Connection check for the team: asks Qi about a payment that does not exist. Qi answers
+// 27 = wrong username/password, 9 = terminal not known at this address, 12 = payment not
+// found (which means login and terminal are both fine). Creates nothing.
+export async function qiProbe(cfg: QiConfig): Promise<string> {
+  const r = await getPaymentStatus(cfg, randomUUID());
+  if (r.ok) return "ok";
+  const m = /^qi_(\d+)/.exec(r.error);
+  const code = m ? Number(m[1]) : 0;
+  const name = QI_ERRORS[code] ?? r.error.slice(0, 60);
+  return code === 12 ? "OK: login and terminal accepted (PAYMENT_NOT_FOUND is the expected answer)" : `${code} ${name}`;
+}

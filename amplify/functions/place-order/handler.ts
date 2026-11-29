@@ -34,7 +34,7 @@ import { baghdadToday, cleanOrderDay, cleanSlotDate, DEFAULT_SLOT, onBaghdadDay,
 import { clientIp, cleanTracking, sendPurchase, type Tracking } from "./meta";
 import { sendOrderConfirmation } from "../../../lib/orderConfirmation";
 import { pendingReview } from "../../../lib/reviews";
-import { createPayment, getPaymentStatus, qiFor, qiOutcome, qiSummary, verifyNotification, type QiPayment } from "../../../lib/qi";
+import { createPayment, getPaymentStatus, qiConfig, qiFor, qiOutcome, qiProbe, qiSummary, QI_SANDBOX, verifyNotification, type QiPayment } from "../../../lib/qi";
 import { GetFunctionUrlConfigCommand, LambdaClient } from "@aws-sdk/client-lambda";
 import { getProduct } from "../../../lib/products";
 import { catalogFrom, type Catalog } from "../../../lib/product-settings";
@@ -1080,6 +1080,21 @@ async function qiNotification(event: UrlEvent) {
   return reply(200, { ok: true, ...result });
 }
 
+// qiCheck (team only): which of the stored Qi values does Qi accept? Prints answers, never values.
+async function qiCheck(event: { identity: unknown }) {
+  const identity = event.identity as AppSyncIdentityCognito | null;
+  if (!(identity?.groups ?? []).includes("ADMINS")) throw new Error("forbidden");
+  const stored = qiConfig(env as unknown as Record<string, string>);
+  if (!stored) return JSON.stringify({ error: "stored Qi values incomplete" });
+  const host = stored.host;
+  const out: Record<string, string> = { host };
+  out["stored login + stored terminal"] = await qiProbe(stored);
+  out["stored login + sandbox terminal"] = await qiProbe({ ...stored, terminalId: QI_SANDBOX.terminalId });
+  out["sandbox login + stored terminal"] = await qiProbe({ ...QI_SANDBOX, host, terminalId: stored.terminalId });
+  out["sandbox login + sandbox terminal (control)"] = await qiProbe({ ...QI_SANDBOX, host });
+  return JSON.stringify(out);
+}
+
 // qiConfirm (the customer is back from Qi's page): asks Qi for the payment's status.
 async function qiConfirm(event: { identity: unknown; arguments: { orderNumber: string } }) {
   const identity = event.identity as AppSyncIdentityCognito | null;
@@ -1339,6 +1354,7 @@ export const handler = async (event: unknown) => {
   // identity, request }); `info.fieldName` is the other common shape, kept for direct calls.
   const ev = event as { fieldName?: string; info?: { fieldName?: string } } | null;
   const field = ev?.fieldName ?? ev?.info?.fieldName;
+  if (field === "qiCheck") return qiCheck(event as Parameters<typeof qiCheck>[0]);
   if (field === "qiConfirm") return qiConfirm(event as Parameters<typeof qiConfirm>[0]);
   if (field === "quote") return quote(event as Parameters<typeof quote>[0]);
   if (field === "myPoints") return myPoints(event as Parameters<typeof myPoints>[0]);
