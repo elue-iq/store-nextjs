@@ -34,7 +34,7 @@ import { baghdadToday, cleanOrderDay, cleanSlotDate, DEFAULT_SLOT, onBaghdadDay,
 import { clientIp, cleanTracking, sendPurchase, type Tracking } from "./meta";
 import { sendOrderConfirmation } from "../../../lib/orderConfirmation";
 import { pendingReview } from "../../../lib/reviews";
-import { createPayment, getPaymentStatus, qiConfig, verifyNotification, type QiPayment } from "../../../lib/qi";
+import { createPayment, getPaymentStatus, qiFor, qiOutcome, verifyNotification, type QiPayment } from "../../../lib/qi";
 import { GetFunctionUrlConfigCommand, LambdaClient } from "@aws-sdk/client-lambda";
 import { getProduct } from "../../../lib/products";
 import { catalogFrom, type Catalog } from "../../../lib/product-settings";
@@ -478,11 +478,12 @@ async function placeOrderHandler(event: PlaceOrderEvent) {
   }
   const slotAccepted = Boolean(args.slotAccepted);
   // The customer pays now with Qi Card (customers only; the team records prepaid orders by hand).
-  // Pays on Qi's page: only while the gateway is on (site.qiGateway).
-  const online = !isTeam && site.qiGateway && Boolean(args.payOnline);
+  // Pays on Qi's page: live only while the gateway is on (site.qiGateway); test branches pay
+  // in Qi's sandbox (site.qiSandboxOnTest).
+  const online = !isTeam && (site.qiGateway || (!PRODUCTION && site.qiSandboxOnTest)) && Boolean(args.payOnline);
   // Pays by transfer to ÉLUE's Qi Card account (receipt on WhatsApp; the team marks it paid).
   const transfer = !isTeam && !online && Boolean(args.payTransfer);
-  const qi = qiConfig(env as unknown as Record<string, string>);
+  const qi = qiFor(PRODUCTION, env as unknown as Record<string, string>);
   if (online && !qi) throw new Error("pay_unavailable");
   const { name, province, area, address } = cleanDelivery({
     name: String(args.name ?? ""),
@@ -1001,7 +1002,8 @@ async function claimPayment(orderNumber: string): Promise<boolean> {
 async function finishPayment(order: OrderRecord, p: QiPayment): Promise<{ status: string; paid: boolean }> {
   if (order.paid) return { status: "SUCCESS", paid: true };
   const expected = order.total + (order.freeDelivery ? 0 : site.deliveryFee);
-  if (p.status === "SUCCESS") {
+  const outcome = qiOutcome(p);
+  if (outcome === "paid") {
     if (Number(p.amount ?? 0) < expected) {
       console.error("Qi amount is lower than the order", order.orderNumber, p.amount, expected);
       return { status: "CREATED", paid: false };
@@ -1024,7 +1026,7 @@ async function finishPayment(order: OrderRecord, p: QiPayment): Promise<{ status
     if (updated.capi) await reportPurchase(updated, parseTracking(updated.capi), Date.now());
     return { status: "SUCCESS", paid: true };
   }
-  if (p.status === "FAILED" || p.status === "AUTHENTICATION_FAILED" || p.canceled) {
+  if (outcome === "failed") {
     if (order.status === "NEW") {
       await client.models.Order.update({ id: order.id, status: "CANCELLED", qiStatus: "FAILED" });
       await releaseGift(order);
@@ -1052,11 +1054,6 @@ async function qiNotification(event: UrlEvent) {
   } catch {
     return reply(400, { ok: false });
   }
-  const signature = event.headers?.["x-signature"] ?? event.headers?.["X-Signature"] ?? "";
-  if (!verifyNotification(body, signature)) {
-    console.error("Qi notification: bad signature", JSON.stringify(body).slice(0, 300));
-    return reply(401, { ok: false });
-  }
   if (!body.paymentId) return reply(400, { ok: false });
   const { data } = await client.models.Order.listOrderByQiPaymentId({ qiPaymentId: body.paymentId }, { limit: 1 });
   const order = data?.[0];
@@ -1064,7 +1061,21 @@ async function qiNotification(event: UrlEvent) {
     console.error("Qi notification for an unknown payment", body.paymentId);
     return reply(200, { ok: true, ignored: true });
   }
-  const result = await finishPayment(order, body);
+  // Signed by Qi: use it as sent. Not verified (another key, or not from Qi): ignore its body
+  // and ask Qi for the payment's status ourselves. Either way Qi gets 200, so it stops resending.
+  const signature = event.headers?.["x-signature"] ?? event.headers?.["X-Signature"] ?? "";
+  let verdict: QiPayment = body;
+  if (!verifyNotification(body, signature)) {
+    const qi = qiFor(PRODUCTION, env as unknown as Record<string, string>);
+    const r = qi ? await getPaymentStatus(qi, body.paymentId) : null;
+    if (!r?.ok) {
+      console.error("Qi notification not verified and the status check failed", body.paymentId, r?.error ?? "no_config");
+      return reply(503, { ok: false }); // Qi sends it again later
+    }
+    console.log("Qi notification not verified by signature; used Qi's status instead", body.paymentId, r.data.status);
+    verdict = r.data;
+  }
+  const result = await finishPayment(order, verdict);
   return reply(200, { ok: true, ...result });
 }
 
@@ -1079,7 +1090,7 @@ async function qiConfirm(event: { identity: unknown; arguments: { orderNumber: s
   if (!order) throw new Error("order_not_found");
   if (order.paid) return { orderNumber, status: "SUCCESS", paid: true };
   if (order.qiStatus !== "CREATED" || !order.qiPaymentId) return { orderNumber, status: order.qiStatus ?? "FAILED", paid: false };
-  const qi = qiConfig(env as unknown as Record<string, string>);
+  const qi = qiFor(PRODUCTION, env as unknown as Record<string, string>);
   if (!qi) throw new Error("pay_unavailable");
   const r = await getPaymentStatus(qi, order.qiPaymentId);
   if (!r.ok) {

@@ -101,9 +101,9 @@ export function OrderFlow() {
   const giftReady = giftPicked.every(Boolean);
   // [{slug, qty}] for the order: the same flavor twice becomes one line of two.
   const giftItems: CartItem[] = [...new Set(giftPicked.filter(Boolean))].map((slug) => ({ slug, qty: giftPicked.filter((s) => s === slug).length }));
-  // Pay now on Qi's page (site.qiGateway), or, while that is off, by transfer to ÉLUE's
-  // Qi Card account with the receipt on WhatsApp (site.qiTransfer).
-  const onlineOk = site.qiGateway;
+  // Pay now on Qi's page (site.qiGateway; always on test branches, in Qi's sandbox), or,
+  // while that is off, by transfer to ÉLUE's Qi Card account with the receipt on WhatsApp.
+  const onlineOk = site.qiGateway || (process.env.NEXT_PUBLIC_STAGE !== "amplify" && site.qiSandboxOnTest);
   const [payOnline, setPayOnline] = useState(false);
   const [payTransfer, setPayTransfer] = useState(false);
   // Inside Baghdad the customer sees the delivery window (6–10 pm, else next day) and must accept it.

@@ -6,11 +6,28 @@
 // we check the signature (or ask Qi for the status) before marking the order paid.
 
 import { createVerify, randomUUID } from "node:crypto";
+// Docs: https://developers-gate.qi.iq (API v2.0.4).
 
 export type QiConfig = { host: string; username: string; password: string; terminalId: string };
 
+// Qi's public sandbox (developers-gate.qi.iq › Sandbox & Testing). Test branches (dev, local)
+// always pay here, never with the live terminal: test card on that docs page, 3-D Secure code 123123.
+export const QI_SANDBOX: QiConfig = {
+  host: "https://uat-sandbox-3ds-api.qi.iq",
+  username: "paymentgatewaytest",
+  password: "WHaNFE5C3qlChqNbAzH4",
+  terminalId: "237984",
+};
+
+// Live: the Amplify secrets QI_API_HOST (e.g. https://3ds-api.qi.iq, without /api/v1),
+// QI_USERNAME, QI_PASSWORD, QI_TERMINAL_ID, all from Qi. Test branches: the sandbox.
+export function qiFor(production: boolean, env: Record<string, string | undefined>): QiConfig | null {
+  return production ? qiConfig(env) : QI_SANDBOX;
+}
+
 export function qiConfig(env: Record<string, string | undefined>): QiConfig | null {
-  const host = String(env.QI_API_HOST ?? "").trim().replace(/\/+$/, "");
+  // Accept the address with or without Qi's /api/v1 path.
+  const host = String(env.QI_API_HOST ?? "").trim().replace(/\/+$/, "").replace(/\/api\/v1$/i, "");
   const username = String(env.QI_USERNAME ?? "").trim();
   const password = String(env.QI_PASSWORD ?? "").trim();
   const terminalId = String(env.QI_TERMINAL_ID ?? "").trim();
@@ -33,12 +50,32 @@ kRxDBk8Vq7F2+qmwwoYWJdgHi3vjrzTaJbXHUN5xO0ZBjdd+lVn9L1bMnapl3PPs
 export type QiPayment = {
   requestId?: string;
   paymentId?: string;
-  status?: string; // CREATED | SUCCESS | FAILED | AUTHENTICATION_FAILED
+  // CREATED, FORM_SHOWED, AUTHENTICATION_*, INITIALIZED, STARTED… (still going);
+  // SUCCESS; FAILED, AUTHENTICATION_FAILED, ERROR, EXPIRED (final, not paid).
+  status?: string;
   canceled?: boolean;
   amount?: number;
   currency?: string;
   creationDate?: string;
   formUrl?: string;
+  paymentType?: string; // CARD, ALIPAY (= Pay with Super Qi), PAYMENT_TOKEN
+};
+
+// What a payment's status means for the order.
+export function qiOutcome(p: QiPayment): "paid" | "failed" | "pending" {
+  const s = String(p.status ?? "").toUpperCase();
+  if (s === "SUCCESS" && !p.canceled) return "paid";
+  if (p.canceled || ["FAILED", "AUTHENTICATION_FAILED", "ERROR", "EXPIRED"].includes(s)) return "failed";
+  return "pending";
+}
+
+// Qi's error codes (developers-gate.qi.iq › Error Codes), named in our logs.
+const QI_ERRORS: Record<number, string> = {
+  1: "ORDER_ALREADY_EXISTS", 2: "ORDER_NOT_FOUND", 3: "ORDER_ALREADY_CANCELLED", 4: "NO_COMPATIBLE_SERVICES_FOUND",
+  5: "CAN_NOT_PROCESS_REQUEST", 9: "TERMINAL_NOT_FOUND", 10: "PAYMENT_ALREADY_EXISTS", 12: "PAYMENT_NOT_FOUND",
+  14: "PROCESSING_IMPOSSIBLE", 15: "CAN_NOT_CANCEL_PAYMENT", 18: "REFUNDS_NOT_ALLOWED", 20: "REFUND_ERROR",
+  21: "VALIDATION_ERROR", 22: "INCORRECT_PAYMENT_STATE", 23: "INTERNAL_SYSTEM_ERROR", 24: "EXTERNAL_SYSTEM_ERROR",
+  26: "INVALID_PAYMENT_FORM_DOMAIN", 27: "BAD_CREDENTIALS", 28: "LIMIT_VIOLATION",
 };
 
 export type QiResult<T> = { ok: true; data: T } | { ok: false; error: string };
@@ -63,32 +100,48 @@ async function qiCall<T>(cfg: QiConfig, path: string, init: RequestInit = {}): P
       /* not JSON */
     }
     const err = (body as { error?: { code?: number; description?: string } } | null)?.error;
-    if (!res.ok || err) return { ok: false, error: `qi_${err?.code ?? res.status}:${err?.description ?? text.slice(0, 120)}` };
+    if (!res.ok || err) {
+      const name = err?.code != null ? QI_ERRORS[err.code] : undefined;
+      return { ok: false, error: `qi_${err?.code ?? res.status}${name ? `_${name}` : ""}:${err?.description ?? text.slice(0, 120)} [HTTP ${res.status}]` };
+    }
     return { ok: true, data: body as T };
   } catch (e) {
     return { ok: false, error: `qi_network:${e instanceof Error ? e.message : "failed"}` };
   }
 }
 
-// amount in IQD (whole dinars). requestId = our order number, unique per terminal.
-export function createPayment(
+// amount in IQD (whole dinars). requestId: a fresh UUID v4 for every request, as Qi asks
+// (our order number travels in additionalInfo). The customer picks how to pay on Qi's page:
+// card, or Pay with Super Qi where Qi has turned it on for our terminal.
+export async function createPayment(
   cfg: QiConfig,
   i: { orderNumber: string; amount: number; finishUrl: string; notificationUrl: string; name: string; phone: string },
 ): Promise<QiResult<QiPayment>> {
   const [first, ...rest] = i.name.trim().split(/\s+/);
-  return qiCall<QiPayment>(cfg, "/payment", {
-    method: "POST",
-    body: JSON.stringify({
-      requestId: `${i.orderNumber}-${randomUUID().slice(0, 8)}`,
-      amount: i.amount,
-      currency: "IQD",
-      locale: "ar_AE",
-      finishPaymentUrl: i.finishUrl,
-      notificationUrl: i.notificationUrl,
-      customerInfo: { firstName: first || i.name, lastName: rest.join(" ") || undefined, phone: `+${i.phone}` },
-      additionalInfo: { orderNumber: i.orderNumber },
-    }),
+  const base = {
+    amount: Math.round(i.amount),
+    currency: "IQD",
+    finishPaymentUrl: i.finishUrl,
+    notificationUrl: i.notificationUrl,
+    additionalInfo: { orderNumber: i.orderNumber },
+  };
+  const send = (extra: Record<string, unknown>) =>
+    qiCall<QiPayment>(cfg, "/payment", { method: "POST", body: JSON.stringify({ requestId: randomUUID(), ...base, ...extra }) });
+  const r = await send({
+    locale: "ar_AE",
+    customerInfo: {
+      firstName: first || i.name,
+      lastName: rest.join(" ") || undefined,
+      phone: `00${i.phone}`,
+      accountId: i.phone,
+    },
   });
+  // A field Qi does not accept (VALIDATION_ERROR): try once with only the required fields.
+  if (!r.ok && r.error.startsWith("qi_21")) {
+    console.error("Qi refused the payment details, retrying with the required fields only", r.error);
+    return send({});
+  }
+  return r;
 }
 
 export function getPaymentStatus(cfg: QiConfig, paymentId: string): Promise<QiResult<QiPayment>> {
@@ -97,6 +150,8 @@ export function getPaymentStatus(cfg: QiConfig, paymentId: string): Promise<QiRe
 
 // Qi signs "paymentId|amount.000|currency|creationDate|status" (missing field = "-")
 // with RSA-SHA256 and sends it base64 in the X-Signature header.
+// When a notification does not pass this check (another key, e.g. the sandbox's), the caller
+// does not trust its body and asks Qi for the payment's status instead (see qiNotification).
 export function verifyNotification(body: QiPayment, signatureBase64: string, publicKey = QI_PUBLIC_KEY): boolean {
   if (!signatureBase64) return false;
   const text = [

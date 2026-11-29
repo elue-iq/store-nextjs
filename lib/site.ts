@@ -19,9 +19,12 @@ export const site = {
   linkedinUrl: "",
   // Shown on the order page. Change it if you start taking online payments.
   paymentNote: "الدفع نقداً عند الاستلام",
-  // Qi Card gateway (the customer pays on Qi's page). Off: Qi refuses our terminal
-  // («qi_9: Unknown terminal»). Turn on once Qi activates it.
+  // Qi Card gateway on the live site (the customer pays on Qi's page: card, or Pay with
+  // Super Qi where Qi turns it on for our terminal). Off: Qi answers «qi_9 TERMINAL_NOT_FOUND»
+  // for the live terminal. Turn on once Qi activates it.
   qiGateway: false,
+  // Test branches (dev, local) always offer it, paying in Qi's public sandbox (lib/qi.ts).
+  qiSandboxOnTest: true,
   // Meanwhile the customer can transfer to ÉLUE's Qi Card account and send the receipt
   // on WhatsApp; the team then marks the order paid.
   qiTransfer: { account: "9327909439", holder: "SADEQ ALI" },
