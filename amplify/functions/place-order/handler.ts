@@ -850,8 +850,9 @@ type OrderRecord = Schema["Order"]["type"];
 // Telegram, the Eatix cashier copy and the customer's WhatsApp confirmation. Used when an
 // order is placed, or (Qi Card) when its payment is confirmed. Returns whether Telegram got it.
 async function notifyTeam(order: OrderRecord): Promise<boolean> {
-  // The team's phones (web push) are notified alongside everything below.
-  const pushing = pushToTeam(newOrderPush(order));
+  // The team's phones (web push) are notified alongside everything below, and the customer's
+  // own phone if they turned notifications on.
+  const pushing = Promise.all([pushToTeam(newOrderPush(order)), pushToCustomer(order)]);
   const previous = await client.models.Order.listOrderByPhone({ phone: order.phone }, { limit: 2, selectionSet: ["id"] });
   const returning = (previous.data ?? []).some((o) => o.id !== order.id);
   const sold = paidLines(order.items);
@@ -951,6 +952,49 @@ async function pushToTeam(msg: PushMessage, endpoint?: string) {
     console.error("push to team crashed", (err as Error).message);
     return { sent: 0, failed: 1, gone: [] as string[] };
   }
+}
+
+// The customer's own phones (CustomerPush, saved from «حسابي»): «we got your order». Best effort.
+async function pushToCustomer(order: OrderRecord) {
+  try {
+    if (!order.owner || order.createdBy) return; // team-entered orders: the customer is not on the site
+    const { data } = await client.models.CustomerPush.listCustomerPushByOwner({ owner: order.owner }, { limit: 20 });
+    const targets = (data ?? []).map((s) => ({ id: s.id, endpoint: s.endpoint, p256dh: s.p256dh, authKey: s.authKey }));
+    if (!targets.length) return;
+    const r = await sendPush(targets, {
+      title: "استلمنا طلبك",
+      body: `رقم الطلب ${order.orderNumber}. نخبرك عند خروجه للتوصيل.`,
+      url: `/account?order=${encodeURIComponent(order.orderNumber)}`,
+      tag: `order-${order.orderNumber}`,
+    });
+    await Promise.all(r.gone.map((id) => client.models.CustomerPush.delete({ id }).catch(() => null)));
+  } catch (err) {
+    console.error("push to customer crashed", (err as Error).message);
+  }
+}
+
+// appGift: the thank-you for turning on notifications: a one-use code (free delivery on the next
+// order; «once per customer» is the coupon's own rule). Only for a customer whose phone is saved.
+async function appGift(event: { identity: unknown }) {
+  const identity = event.identity as AppSyncIdentityCognito | null;
+  if (!identity?.sub || !identity.username) throw new Error("not_signed_in");
+  if (PRODUCTION && !site.appGift.enabled) return JSON.stringify({ code: null, reason: "off" });
+  const owner = `${identity.sub}::${identity.username}`;
+  const { data: subs } = await client.models.CustomerPush.listCustomerPushByOwner({ owner }, { limit: 1 });
+  if (!subs?.length) return JSON.stringify({ code: null, reason: "no_push" });
+  const code = site.appGift.code;
+  const { data: existing } = await client.models.Coupon.get({ code });
+  if (!existing) {
+    const { errors } = await client.models.Coupon.create({
+      code,
+      title: "هدية تفعيل الإشعارات",
+      kind: "FREE_DELIVERY",
+      perCustomer: 1,
+      active: true,
+    });
+    if (errors?.length) console.error("creating the app gift coupon failed", JSON.stringify(errors));
+  }
+  return JSON.stringify({ code, title: site.appGift.title });
 }
 
 // pushTest: «تجربة» in the admin app sends one notification to that phone.
@@ -1354,6 +1398,7 @@ export const handler = async (event: unknown) => {
   // identity, request }); `info.fieldName` is the other common shape, kept for direct calls.
   const ev = event as { fieldName?: string; info?: { fieldName?: string } } | null;
   const field = ev?.fieldName ?? ev?.info?.fieldName;
+  if (field === "appGift") return appGift(event as Parameters<typeof appGift>[0]);
   if (field === "qiCheck") return qiCheck(event as Parameters<typeof qiCheck>[0]);
   if (field === "qiConfirm") return qiConfirm(event as Parameters<typeof qiConfirm>[0]);
   if (field === "quote") return quote(event as Parameters<typeof quote>[0]);

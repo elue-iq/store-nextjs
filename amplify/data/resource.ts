@@ -365,6 +365,19 @@ const schema = a
       .secondaryIndexes((index) => [index("endpoint")])
       .authorization((allow) => [allow.group("ADMINS")]),
 
+    // A customer's phone that turned on notifications (their own web app). The customer sees and
+    // deletes only their own; the team can read them. The order function sends to them.
+    CustomerPush: a
+      .model({
+        endpoint: a.string().required(),
+        p256dh: a.string().required(),
+        authKey: a.string().required(),
+        device: a.string(),
+        owner: a.string().authorization((allow) => [allow.owner().to(["read", "delete"]), allow.group("ADMINS").to(["read"])]),
+      })
+      .secondaryIndexes((index) => [index("endpoint"), index("owner")])
+      .authorization((allow) => [allow.owner(), allow.group("ADMINS").to(["read"])]),
+
     // Team-only prices, never shown to customers: the default wholesale jar price (lib/wholesale.ts).
     WholesaleSetting: a
       .model({
@@ -487,6 +500,13 @@ const schema = a
       .arguments({ endpoint: a.string().required() })
       .returns(a.json())
       .authorization((allow) => [allow.group("ADMINS")])
+      .handler(a.handler.function(placeOrder)),
+
+    // The thank-you code for a customer who turned on notifications (needs a saved phone).
+    appGift: a
+      .mutation()
+      .returns(a.json())
+      .authorization((allow) => [allow.authenticated()])
       .handler(a.handler.function(placeOrder)),
 
     myPoints: a

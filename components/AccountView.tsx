@@ -20,6 +20,7 @@ import { fullAddress } from "@/lib/iraq";
 import { reviewPath } from "@/lib/reviews";
 import { formatPoints, pointsFor } from "@/lib/loyalty";
 import { PointsCard } from "./PointsCard";
+import { AppNotifications } from "./AppNotifications";
 import { creditBalance } from "@/lib/coupons";
 import { checkDelivery, type DeliveryInfo, type FieldErrors } from "@/lib/validate";
 import { EMPTY_DELIVERY, loadProfile, saveProfile, type Profile } from "@/lib/profile";
@@ -226,6 +227,8 @@ export function AccountView() {
       </div>
 
       <PointsCard orders={orders} />
+
+      <AppNotifications />
 
       {credit > 0 && (
         <section className="points-card points-card--credit" aria-label="رصيدي">

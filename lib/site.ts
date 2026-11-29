@@ -28,6 +28,9 @@ export const site = {
   // Meanwhile the customer can transfer to ÉLUE's Qi Card account and send the receipt
   // on WhatsApp; the team then marks the order paid.
   qiTransfer: { account: "9327909439", holder: "SADEQ ALI" },
+  // A thank-you for turning on notifications (the customer's web app): a one-use code, free
+  // delivery on the next order. Off on the live site until switched on; always on test branches.
+  appGift: { enabled: false, code: "ELUEAPP", title: "توصيل مجاني" },
   // Printed on every courier label (note), sent to Telegram, and shown to the customer.
   courierNote: "يرجى التأكد من الطلب عند الاستلام",
   // A customer must review their latest delivered order before ordering again
