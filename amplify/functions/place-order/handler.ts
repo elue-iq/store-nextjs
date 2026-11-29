@@ -34,7 +34,7 @@ import { baghdadToday, cleanOrderDay, cleanSlotDate, DEFAULT_SLOT, onBaghdadDay,
 import { clientIp, cleanTracking, sendPurchase, type Tracking } from "./meta";
 import { sendOrderConfirmation } from "../../../lib/orderConfirmation";
 import { pendingReview } from "../../../lib/reviews";
-import { createPayment, getPaymentStatus, qiFor, qiOutcome, verifyNotification, type QiPayment } from "../../../lib/qi";
+import { createPayment, getPaymentStatus, qiFor, qiOutcome, qiSummary, verifyNotification, type QiPayment } from "../../../lib/qi";
 import { GetFunctionUrlConfigCommand, LambdaClient } from "@aws-sdk/client-lambda";
 import { getProduct } from "../../../lib/products";
 import { catalogFrom, type Catalog } from "../../../lib/product-settings";
@@ -1075,6 +1075,7 @@ async function qiNotification(event: UrlEvent) {
     console.log("Qi notification not verified by signature; used Qi's status instead", body.paymentId, r.data.status);
     verdict = r.data;
   }
+  console.log("Qi notification", order.orderNumber, qiSummary(verdict));
   const result = await finishPayment(order, verdict);
   return reply(200, { ok: true, ...result });
 }
@@ -1097,6 +1098,7 @@ async function qiConfirm(event: { identity: unknown; arguments: { orderNumber: s
     console.error("Qi status check failed", r.error);
     return { orderNumber, status: "CREATED", paid: false };
   }
+  if (qiOutcome(r.data) !== "pending") console.log("Qi status", orderNumber, qiSummary(r.data));
   const result = await finishPayment(order, r.data);
   return { orderNumber, ...result };
 }

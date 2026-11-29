@@ -59,7 +59,24 @@ export type QiPayment = {
   creationDate?: string;
   formUrl?: string;
   paymentType?: string; // CARD, ALIPAY (= Pay with Super Qi), PAYMENT_TOKEN
+  confirmedAmount?: number;
+  // The bank's answer: resultCode "00" = approved; anything else says why it was refused.
+  details?: { resultCode?: string; resultDescription?: string; rrn?: string; maskedPan?: string; paymentSystem?: string };
 };
+
+// One log line about a payment (no card data: Qi only sends the masked number).
+export function qiSummary(p: QiPayment): string {
+  return JSON.stringify({
+    paymentId: p.paymentId,
+    status: p.status,
+    canceled: p.canceled,
+    amount: p.amount,
+    paymentType: p.paymentType,
+    resultCode: p.details?.resultCode,
+    resultDescription: p.details?.resultDescription,
+    card: p.details?.maskedPan,
+  });
+}
 
 // What a payment's status means for the order.
 export function qiOutcome(p: QiPayment): "paid" | "failed" | "pending" {
