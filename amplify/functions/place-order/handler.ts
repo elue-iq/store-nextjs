@@ -1126,7 +1126,7 @@ async function qiNotification(event: UrlEvent) {
 }
 
 // qiCheck (team only): which of the stored Qi values does Qi accept? Prints answers, never values.
-async function qiCheck(event: { identity: unknown; arguments?: { host?: string } }) {
+async function qiCheck(event: { identity: unknown; arguments?: { host?: string; finishUrl?: string; notificationUrl?: string } }) {
   const identity = event.identity as AppSyncIdentityCognito | null;
   if (!(identity?.groups ?? []).includes("ADMINS")) throw new Error("forbidden");
   const stored = qiConfig(env as unknown as Record<string, string>);
@@ -1136,6 +1136,13 @@ async function qiCheck(event: { identity: unknown; arguments?: { host?: string }
   if (asked) {
     if (!/^https:\/\/[a-z0-9.-]+\.qi\.iq$/i.test(asked)) return JSON.stringify({ error: "host must be https://*.qi.iq" });
     stored.host = asked;
+  }
+  // Optional: does Qi accept these two addresses for our terminal? (creates one unpaid 1,000 IQD payment)
+  const fin = String(event.arguments?.finishUrl ?? "").trim();
+  const note = String(event.arguments?.notificationUrl ?? "").trim();
+  if (fin && note) {
+    const r = await createPayment(stored, { orderNumber: "URLTEST", amount: 1000, finishUrl: fin, notificationUrl: note, name: "URL test", phone: "9647000000000" });
+    return JSON.stringify({ host: stored.host, finishUrl: fin, notificationUrl: note, result: r.ok ? "accepted" : r.error.slice(0, 200) });
   }
   const host = stored.host;
   const out: Record<string, string> = { host };
