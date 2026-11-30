@@ -3,13 +3,13 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { appGiftOn, inAppBrowser, isAndroid, isIos, isStandalone } from "@/lib/app-push";
+import { appGiftOn, inAppBrowser, iosOtherBrowser, isAndroid, isIos, isStandalone } from "@/lib/app-push";
 import { site } from "@/lib/site";
 
 // The install page (/app). Works out where the visitor is and shows only their steps:
 // inside Instagram/Facebook/TikTok (open in Safari/Chrome first), iPhone Safari (Share →
 // Add to Home Screen), Android Chrome (the install button), a computer (open on the phone).
-type Where = "loading" | "installed" | "inapp-ios" | "inapp-android" | "ios" | "android" | "desktop";
+type Where = "loading" | "installed" | "inapp-ios" | "inapp-android" | "ios" | "ios-browser" | "android" | "desktop";
 type InstallPrompt = Event & { prompt: () => Promise<void>; userChoice?: Promise<{ outcome: string }> };
 
 function IconShare() {
@@ -36,9 +36,11 @@ export function InstallGuide() {
   const [installed, setInstalled] = useState(false);
   const [copied, setCopied] = useState(false);
   const [url, setUrl] = useState("");
+  const [browser, setBrowser] = useState("Chrome");
 
   useEffect(() => {
     setUrl(`${window.location.origin}/app`);
+    setBrowser(iosOtherBrowser() ?? "Chrome");
     const app = inAppBrowser();
     setWhere(
       isStandalone()
@@ -48,7 +50,9 @@ export function InstallGuide() {
             ? "inapp-android"
             : "inapp-ios"
           : isIos()
-            ? "ios"
+            ? iosOtherBrowser()
+              ? "ios-browser"
+              : "ios"
             : isAndroid()
               ? "android"
               : "desktop",
@@ -120,8 +124,8 @@ export function InstallGuide() {
         </section>
       ) : where === "inapp-ios" ? (
         <section className="app-install__card">
-          <h2>أول شي افتحوا الصفحة بـ Safari</h2>
-          <p>من داخل إنستغرام ما ينزل التطبيق على الآيفون.</p>
+          <h2>أول شي افتحوا الصفحة بالمتصفح</h2>
+          <p>من داخل إنستغرام ما ينزل التطبيق. إنستغرام ما يسمح نفتح المتصفح بدالكم، فهاي خطوتين:</p>
           <ol className="app-install__steps">
             <li>
               اضغطوا <b>•••</b> فوق على اليمين.
@@ -130,6 +134,7 @@ export function InstallGuide() {
               اختاروا <b>«فتح في المتصفح الخارجي»</b> (Open in external browser).
             </li>
           </ol>
+          <p className="app-install__after">الصفحة تنفتح بـ Safari أو Chrome، وهناك تطلعلكم خطوات التنزيل.</p>
           <button type="button" className="btn btn--quiet btn--full" onClick={() => void copyLink()}>
             {copied ? "انتسخ الرابط، الصقوه بـ Safari" : "أو انسخوا الرابط والصقوه بـ Safari"}
           </button>
@@ -145,8 +150,26 @@ export function InstallGuide() {
               اختاروا <b>«إضافة إلى الشاشة الرئيسية»</b> <IconPlus /> (Add to Home Screen). إذا ما بيّن، انزلوا بالقائمة.
             </li>
             <li>
-              اضغطوا <b>«إضافة»</b>، وافتحوا ÉLUE من الشاشة الرئيسية.
+              إذا طلع خيار <b>«فتح كتطبيق ويب»</b> خلّوه مشغّل، واضغطوا <b>«إضافة»</b>.
             </li>
+            <li>افتحوا ÉLUE من الشاشة الرئيسية.</li>
+          </ol>
+          {gift && <p className="app-install__after">أول ما تفتحونه يطلعلكم طلب الإشعارات: وافقوا، ويوصلكم إشعار بكود التوصيل المجاني. الكود يشتغل من التطبيق والإشعارات مفعّلة.</p>}
+        </section>
+      ) : where === "ios-browser" ? (
+        <section className="app-install__card">
+          <h2>من {browser} على الآيفون</h2>
+          <ol className="app-install__steps">
+            <li>
+              اضغطوا زر المشاركة <IconShare /> اللي جوّه شريط العنوان فوق.
+            </li>
+            <li>
+              اختاروا <b>«إضافة إلى الشاشة الرئيسية»</b> <IconPlus /> (Add to Home Screen). إذا ما بيّن، انزلوا بالقائمة.
+            </li>
+            <li>
+              إذا طلع خيار <b>«فتح كتطبيق ويب»</b> خلّوه مشغّل، واضغطوا <b>«إضافة»</b>.
+            </li>
+            <li>افتحوا ÉLUE من الشاشة الرئيسية.</li>
           </ol>
           {gift && <p className="app-install__after">أول ما تفتحونه يطلعلكم طلب الإشعارات: وافقوا، ويوصلكم إشعار بكود التوصيل المجاني. الكود يشتغل من التطبيق والإشعارات مفعّلة.</p>}
         </section>

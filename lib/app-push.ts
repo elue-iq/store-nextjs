@@ -11,6 +11,10 @@ const ua = () => (typeof navigator === "undefined" ? "" : navigator.userAgent);
 
 export const isIos = () => /iPhone|iPad|iPod/.test(ua()) || (ua().includes("Macintosh") && navigator.maxTouchPoints > 1);
 export const isAndroid = () => /Android/i.test(ua());
+// iPhone browsers other than Safari (Chrome, Firefox, Edge): they add to the Home Screen from
+// the share button in their address bar (iOS 16.4+), the app then works like Safari's.
+export const iosOtherBrowser = (): "Chrome" | "Firefox" | "Edge" | null =>
+  /CriOS/.test(ua()) ? "Chrome" : /FxiOS/.test(ua()) ? "Firefox" : /EdgiOS/.test(ua()) ? "Edge" : null;
 
 // Opened from the Home Screen icon (installed), not in a browser tab.
 export const isStandalone = () =>
