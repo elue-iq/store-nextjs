@@ -34,7 +34,7 @@ import { baghdadToday, cleanOrderDay, cleanSlotDate, DEFAULT_SLOT, onBaghdadDay,
 import { clientIp, cleanTracking, sendPurchase, type Tracking } from "./meta";
 import { sendOrderConfirmation } from "../../../lib/orderConfirmation";
 import { pendingReview } from "../../../lib/reviews";
-import { createPayment, getPaymentStatus, qiUrlTest, qiConfig, qiFor, qiOutcome, qiProbe, qiSummary, QI_SANDBOX, verifyNotification, type QiPayment } from "../../../lib/qi";
+import { createPayment, getPaymentStatus, qiRawCreate, qiUrlTest, qiConfig, qiFor, qiOutcome, qiProbe, qiSummary, QI_SANDBOX, verifyNotification, type QiPayment } from "../../../lib/qi";
 import { GetFunctionUrlConfigCommand, LambdaClient } from "@aws-sdk/client-lambda";
 import { getProduct } from "../../../lib/products";
 import { catalogFrom, type Catalog } from "../../../lib/product-settings";
@@ -1126,7 +1126,7 @@ async function qiNotification(event: UrlEvent) {
 }
 
 // qiCheck (team only): which of the stored Qi values does Qi accept? Prints answers, never values.
-async function qiCheck(event: { identity: unknown; arguments?: { host?: string; finishUrl?: string; notificationUrl?: string; pairs?: [string, string][] } }) {
+async function qiCheck(event: { identity: unknown; arguments?: { host?: string; finishUrl?: string; notificationUrl?: string; pairs?: [string, string][]; raw?: { finishUrl: string; notificationUrl: string; username?: string } } }) {
   const identity = event.identity as AppSyncIdentityCognito | null;
   if (!(identity?.groups ?? []).includes("ADMINS")) throw new Error("forbidden");
   const stored = qiConfig(env as unknown as Record<string, string>);
@@ -1136,6 +1136,12 @@ async function qiCheck(event: { identity: unknown; arguments?: { host?: string; 
   if (asked) {
     if (!/^https:\/\/[a-z0-9.-]+\.qi\.iq$/i.test(asked)) return JSON.stringify({ error: "host must be https://*.qi.iq" });
     stored.host = asked;
+  }
+  // Optional: the docs' exact Create Payment request, raw answer (an accepted payment stays open to pay).
+  const raw = event.arguments?.raw;
+  if (raw?.finishUrl && raw?.notificationUrl) {
+    const cfg = raw.username ? { ...stored, username: String(raw.username) } : stored;
+    return JSON.stringify(await qiRawCreate(cfg, String(raw.finishUrl), String(raw.notificationUrl)));
   }
   // Optional: several [finishUrl, notificationUrl] pairs at once (accepted test payments are cancelled).
   const pairs = Array.isArray(event.arguments?.pairs) ? event.arguments!.pairs!.slice(0, 12) : [];
