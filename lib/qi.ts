@@ -161,6 +161,25 @@ export async function createPayment(
   return r;
 }
 
+export function cancelPayment(cfg: QiConfig, paymentId: string): Promise<QiResult<QiPayment>> {
+  return qiCall<QiPayment>(cfg, `/payment/${encodeURIComponent(paymentId)}/cancel`, {
+    method: "POST",
+    body: JSON.stringify({ requestId: randomUUID() }),
+  });
+}
+
+// Test only: does Qi accept these two addresses for this terminal? Required fields only; an accepted
+// test payment (1,000 IQD, never shown to anyone) is cancelled at once.
+export async function qiUrlTest(cfg: QiConfig, finishUrl: string, notificationUrl: string): Promise<string> {
+  const r = await qiCall<QiPayment>(cfg, "/payment", {
+    method: "POST",
+    body: JSON.stringify({ requestId: randomUUID(), amount: 1000, currency: "IQD", finishPaymentUrl: finishUrl, notificationUrl }),
+  });
+  if (!r.ok) return r.error.slice(0, 160);
+  const c = r.data.paymentId ? await cancelPayment(cfg, r.data.paymentId) : null;
+  return `ACCEPTED (test payment ${c?.ok ? "cancelled" : "not cancelled: " + (c && !c.ok ? c.error.slice(0, 80) : "no id")})`;
+}
+
 export function getPaymentStatus(cfg: QiConfig, paymentId: string): Promise<QiResult<QiPayment>> {
   return qiCall<QiPayment>(cfg, `/payment/${encodeURIComponent(paymentId)}/status`, { method: "GET" });
 }
