@@ -383,7 +383,8 @@ async function findDeal(o: {
     problem = couponProblem(coupon, { now, jars: o.jars, customerUses: uses, previousOrders: previous });
   }
   // The app gift (site.appGift.code): only from the installed app, with its notifications on.
-  const appProblem = !problem && coupon && coupon.code === site.appGift.code ? await appGiftProblem(o.owner ?? null, o.appDevice ?? null) : null;
+  const appProblem =
+    !problem && coupon && coupon.code === site.appGift.code ? await appGiftProblem(o.owner ?? null, o.appDevice ?? null, o.owner ? o.phone : null) : null;
   const usable = coupon && !problem && !appProblem ? coupon : null;
   // The coupon's campaign (code shared by an influencer) counts first; else the link's.
   const couponCampaign = usable?.campaignId ? await campaignById(usable.campaignId) : null;
@@ -991,25 +992,50 @@ async function hasPush(owner: string): Promise<boolean> {
 
 const appGiftOn = () => !PRODUCTION || site.appGift.enabled;
 
-// The app gift's two hard rules: the order comes from the installed app (it sends this phone's
-// notification address), and that phone's notifications are on and saved for this customer.
-// A phone saved before sign-in (no account yet) is linked to the customer here.
-type AppGiftProblem = "not_app" | "no_push";
+// The app gift's hard rules (site.appGift):
+// 1. the order comes from the installed app: it sends this phone's notification address;
+// 2. that phone's notifications work: the gift notification was accepted for it (giftSentAt),
+//    and it belongs to this customer (a phone saved before sign-in is linked here);
+// 3. within `days` of the customer's first gift (kept per WhatsApp number: reinstalling the
+//    app never restarts it). «Once per customer» is the coupon's own rule (perCustomer 1).
+type AppGiftProblem = "not_app" | "no_push" | "expired";
+const APP_GIFT_MS = site.appGift.days * 24 * 60 * 60 * 1000;
 const APP_GIFT_TEXT: Record<AppGiftProblem, string> = {
-  not_app: "كود التوصيل المجاني يشتغل بس من تطبيق ÉLUE والإشعارات مفعّلة. نزّلوا التطبيق من elue-iq.com/app.",
-  no_push: "فعّلوا إشعارات تطبيق ÉLUE حتى يشتغل كود التوصيل المجاني.",
+  not_app: "التوصيل المجاني هدية لمن ينزّل تطبيق ÉLUE ويفعّل الإشعارات. الطلب لازم يكون من التطبيق: elue-iq.com/app.",
+  no_push: "فعّلوا إشعارات تطبيق ÉLUE حتى ينطبق التوصيل المجاني.",
+  expired: `انتهت هدية التوصيل المجاني. كانت صالحة ${site.appGift.days === 2 ? "ليومين" : `${site.appGift.days} أيام`} من تفعيل الإشعارات.`,
 };
-async function appGiftProblem(owner: string | null, device: string | null): Promise<AppGiftProblem | null> {
+
+async function appGiftStart(phone: string): Promise<number | null> {
+  const { data } = await client.models.AppGift.get({ phone });
+  return data?.startedAt ? Date.parse(data.startedAt) : null;
+}
+
+async function appGiftProblem(owner: string | null, device: string | null, phone: string | null): Promise<AppGiftProblem | null> {
   if (!device) return "not_app";
   const { data } = await client.models.CustomerPush.listCustomerPushByEndpoint({ endpoint: device }, { limit: 5 });
   const row = (data ?? [])[0];
-  if (!row) return "no_push";
+  if (!row?.giftSentAt) return "no_push";
   if (owner && row.owner && row.owner !== owner) return "no_push"; // another account's phone
   if (owner && !row.owner) {
     const { errors } = await client.models.CustomerPush.update({ id: row.id, owner });
     if (errors?.length) console.error("linking the app phone failed", JSON.stringify(errors));
   }
-  return null;
+  let start = Date.parse(row.giftSentAt);
+  if (phone) {
+    const kept = await appGiftStart(phone);
+    if (kept !== null) start = kept;
+    else {
+      // The customer's first gift: the earliest of their phones.
+      if (owner) {
+        const { data: mine } = await client.models.CustomerPush.listCustomerPushByOwner({ owner }, { limit: 20 });
+        for (const r of mine ?? []) if (r.giftSentAt) start = Math.min(start, Date.parse(r.giftSentAt));
+      }
+      const { errors } = await client.models.AppGift.create({ phone, startedAt: new Date(start).toISOString() });
+      if (errors?.length) console.error("saving the app gift start failed", JSON.stringify(errors));
+    }
+  }
+  return Date.now() - start > APP_GIFT_MS ? "expired" : null;
 }
 
 // The app gift's coupon (free delivery, once per customer), made the first time it is needed.
@@ -1044,7 +1070,10 @@ const PUSH_HOST = /^(fcm\.googleapis\.com|web\.push\.apple\.com|updates\.push\.s
 
 // appSubscribe: saves this phone's notifications. A visitor who isn't signed in is saved without an
 // account (ÉLUE can still reach the phone); the same phone signed in later is linked to the account.
-async function appSubscribe(event: { identity: unknown; arguments: { endpoint: string; p256dh: string; authKey: string; device?: string | null } }) {
+async function appSubscribe(event: {
+  identity: unknown;
+  arguments: { endpoint: string; p256dh: string; authKey: string; device?: string | null; installed?: boolean | null };
+}) {
   const a = event.arguments;
   const endpoint = String(a.endpoint ?? "").trim();
   let host = "";
@@ -1083,21 +1112,27 @@ async function appSubscribe(event: { identity: unknown; arguments: { endpoint: s
     }
     saved = made;
   }
-  // The gift itself arrives as a notification (once per phone): proof that notifications work.
-  let giftSent = false;
-  if (appGiftOn() && saved && !saved.giftSentAt) {
-    const gift = await ensureAppCoupon();
-    const r = await sendPush([{ id: saved.id, endpoint, p256dh, authKey }], {
-      title: "هديتكم من ÉLUE",
-      body: `${gift.title} على طلبكم الجاي من التطبيق. الكود ${gift.code} ينضاف وحده عند الطلب.`,
-      url: `/?coupon=${encodeURIComponent(gift.code)}`,
-      tag: "app-gift",
-    });
-    giftSent = r.sent > 0;
-    if (giftSent) await client.models.CustomerPush.update({ id: saved.id, giftSentAt: new Date().toISOString() });
-    else console.error("app gift notification not sent", JSON.stringify(r));
+  // The gift arrives as a notification, once per phone, only in the installed app, and only for
+  // a customer who never had it. The push service accepting it is the proof that notifications
+  // work (a made-up address is refused), so the gift needs it (appGiftProblem).
+  let giftSent = Boolean(saved?.giftSentAt);
+  if (appGiftOn() && a.installed && saved && !saved.giftSentAt) {
+    const phone = owner ? await customerPhone(identity) : null;
+    const hadIt = phone ? (await appGiftStart(phone)) !== null : false;
+    if (!hadIt) {
+      const gift = await ensureAppCoupon();
+      const r = await sendPush([{ id: saved.id, endpoint, p256dh, authKey }], {
+        title: "هديتكم من ÉLUE",
+        body: `${gift.title} على طلبكم الجاي، صالح ${site.appGift.days === 2 ? "ليومين" : `${site.appGift.days} أيام`}. ينطبق وحده لمن تطلبون من التطبيق.`,
+        url: `/?coupon=${encodeURIComponent(gift.code)}`,
+        tag: "app-gift",
+      });
+      giftSent = r.sent > 0;
+      if (giftSent) await client.models.CustomerPush.update({ id: saved.id, giftSentAt: new Date().toISOString() });
+      else console.error("app gift notification not sent", JSON.stringify(r));
+    }
   }
-  return JSON.stringify({ ok: true, linked: Boolean(owner), giftSent, gift: appGiftOn() ? await ensureAppCoupon() : null });
+  return JSON.stringify({ ok: true, linked: Boolean(owner), giftSent, days: site.appGift.days });
 }
 
 // pushTest: «تجربة» in the admin app sends one notification to that phone.

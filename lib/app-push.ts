@@ -5,7 +5,6 @@ import { parseJsonResult } from "./json-result";
 import { vapidKeyBytes } from "./push";
 import { site } from "./site";
 
-export type AppGift = { code: string; title: string };
 
 const ua = () => (typeof navigator === "undefined" ? "" : navigator.userAgent);
 
@@ -60,29 +59,36 @@ export async function currentSubscription(): Promise<PushSubscription | null> {
   return (await reg?.pushManager.getSubscription()) ?? null;
 }
 
-// Saves the phone with the server (signed in: linked to the account). Returns the gift code.
-export async function saveSubscription(sub: PushSubscription, signedIn: boolean): Promise<{ gift: AppGift | null }> {
+// Saves the phone with the server (signed in: linked to the account). In the installed app the
+// server sends the gift notification; giftSent = this phone has the gift (free delivery).
+export async function saveSubscription(sub: PushSubscription, signedIn: boolean): Promise<{ giftSent: boolean }> {
   const json = sub.toJSON();
   const { data, errors } = await dataClient.mutations.appSubscribe(
-    { endpoint: sub.endpoint, p256dh: json.keys?.p256dh ?? "", authKey: json.keys?.auth ?? "", device: deviceName() },
+    {
+      endpoint: sub.endpoint,
+      p256dh: json.keys?.p256dh ?? "",
+      authKey: json.keys?.auth ?? "",
+      device: deviceName(),
+      installed: isStandalone(),
+    },
     { authMode: signedIn ? "userPool" : "apiKey" },
   );
   if (errors?.length) throw new Error(errors[0].message);
-  const r = parseJsonResult<{ ok?: boolean; gift?: AppGift | null }>(data);
-  return { gift: r?.gift ?? null };
+  const r = parseJsonResult<{ ok?: boolean; giftSent?: boolean }>(data);
+  return { giftSent: Boolean(r?.giftSent) };
 }
 
 // Asks for permission (must run straight from a tap: iPhone), subscribes and saves the phone.
-export async function turnOnPush(signedIn: boolean): Promise<{ permission: NotificationPermission; gift: AppGift | null }> {
+export async function turnOnPush(signedIn: boolean): Promise<{ permission: NotificationPermission; giftSent: boolean }> {
   const permission = await Notification.requestPermission();
-  if (permission !== "granted") return { permission, gift: null };
+  if (permission !== "granted") return { permission, giftSent: false };
   const reg = await swRegistration();
   if (!reg) throw new Error("no_sw");
   const sub =
     (await reg.pushManager.getSubscription()) ??
     (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: vapidKeyBytes() as BufferSource }));
-  const { gift } = await saveSubscription(sub, signedIn);
-  return { permission, gift };
+  const { giftSent } = await saveSubscription(sub, signedIn);
+  return { permission, giftSent };
 }
 
 // The installed app with its notifications on: this phone's notification address, sent with the

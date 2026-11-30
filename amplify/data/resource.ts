@@ -373,11 +373,22 @@ const schema = a
         p256dh: a.string().required(),
         authKey: a.string().required(),
         device: a.string(),
-        giftSentAt: a.datetime(), // the app gift notification went to this phone
+        giftSentAt: a.datetime(), // the app gift notification was accepted for this phone (proof it works)
         owner: a.string().authorization((allow) => [allow.owner().to(["read", "delete"]), allow.group("ADMINS").to(["read"])]),
       })
       .secondaryIndexes((index) => [index("endpoint"), index("owner")])
-      .authorization((allow) => [allow.owner(), allow.group("ADMINS").to(["read"])]),
+      // Written only by the server (appSubscribe): a customer can see and remove their own phones.
+      .authorization((allow) => [allow.owner().to(["read", "delete"]), allow.group("ADMINS").to(["read"])]),
+
+    // The app gift per customer (WhatsApp number): when its window opened. One per customer
+    // for ever, so reinstalling the app never restarts it. Server only.
+    AppGift: a
+      .model({
+        phone: a.string().required(),
+        startedAt: a.datetime().required(),
+      })
+      .identifier(["phone"])
+      .authorization((allow) => [allow.group("ADMINS").to(["read"])]),
 
     // Team-only prices, never shown to customers: the default wholesale jar price (lib/wholesale.ts).
     WholesaleSetting: a
@@ -511,7 +522,13 @@ const schema = a
     // it links the phone to the account. Returns the app gift code when the gift is on.
     appSubscribe: a
       .mutation()
-      .arguments({ endpoint: a.string().required(), p256dh: a.string().required(), authKey: a.string().required(), device: a.string() })
+      .arguments({
+        endpoint: a.string().required(),
+        p256dh: a.string().required(),
+        authKey: a.string().required(),
+        device: a.string(),
+        installed: a.boolean(), // opened from the Home Screen (the gift is for the installed app only)
+      })
       .returns(a.json())
       .authorization((allow) => [allow.publicApiKey(), allow.authenticated()])
       .handler(a.handler.function(placeOrder)),

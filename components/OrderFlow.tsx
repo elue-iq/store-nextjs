@@ -20,7 +20,7 @@ import { DEFAULT_SLOT, type SlotKey } from "@/lib/delivery-slot";
 import { DeliveryFields, type DeliveryFieldsHandle } from "./DeliveryFields";
 import { buildWhatsAppText, priceCart, type CartItem } from "@/lib/order-text";
 import { formatIraqiMobile } from "@/lib/phone";
-import { collectStatement, formatIQD, freeDeliveryFor, site } from "@/lib/site";
+import { formatIQD, freeDeliveryFor, site } from "@/lib/site";
 import { QiTransferBox } from "./QiTransfer";
 import { FreeDeliveryProgress } from "./CartBar";
 import { fullAddress } from "@/lib/iraq";
@@ -594,15 +594,11 @@ export function OrderFlow() {
             onRemove={() => cart.setCouponCode("-")}
           />
         )}
-        <p className="order-pay">{collectStatement(total, false, freeDelivery ? "gift" : "driver")}</p>
-        {!freeDelivery && <FreeDeliveryProgress jars={jarCount} />}
-        <p className="order-pay">{site.paymentNote}</p>
-        <p className="order-pay">{site.courierNote}</p>
-        <p className="order-pay">التوصيل لكل محافظات العراق.</p>
         <p className="order-pay">
-          اطلبوا قبل الساعة {site.deliveryCutoff} ويصلكم غداً. التوصيل داخل بغداد {site.baghdadWindow.short}.
+          تدفعون عند الاستلام <strong>{formatIQD(total + (freeDelivery ? 0 : site.deliveryFee))}</strong>
+          {freeDelivery ? " · التوصيل مجاني" : ` · مع التوصيل ${formatIQD(site.deliveryFee)}`}
         </p>
-        <p className="order-pay order-pay--cold">{site.coldNote.text}</p>
+        {!freeDelivery && <FreeDeliveryProgress jars={jarCount} />}
       </div>
 
       <div className="order-form">

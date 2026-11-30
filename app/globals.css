@@ -7112,3 +7112,53 @@ button:not(:disabled):active,
 body:has(.admin-app) .app-offer {
   display: none;
 }
+
+/* ---- Top info bar (ColdBanner): side by side on wide screens, one at a time on phones ---- */
+.top-info {
+  background: var(--terracotta);
+  color: var(--paper);
+}
+
+.top-info__list {
+  position: relative;
+  max-width: var(--max);
+  margin: 0 auto;
+  padding: 0 var(--gutter);
+  list-style: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 2.3rem;
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.top-info__item a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (max-width: 720px) {
+  .top-info__list {
+    justify-content: center;
+  }
+  .top-info__item {
+    position: absolute;
+    inset-inline: var(--gutter);
+    text-align: center;
+    opacity: 0;
+    transform: translateY(6px);
+    transition: opacity 0.35s ease, transform 0.35s ease;
+    pointer-events: none;
+  }
+  .top-info__item.is-current {
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
+  }
+}
+
+body:has(.admin-app) .top-info {
+  display: none;
+}

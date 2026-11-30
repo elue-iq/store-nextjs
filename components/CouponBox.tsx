@@ -115,7 +115,7 @@ export function CouponBox({
       <div className={c && !c.ok ? "coupon-box is-bad" : "coupon-box is-on"}>
         <div className="coupon-box__chip">
           <span>
-            <strong dir="ltr">{code}</strong>
+            {code === site.appGift.code ? <strong>هدية التطبيق</strong> : <strong dir="ltr">{code}</strong>}
             {c?.ok ? ` · ${c.label}` : loading ? " · نتحقق…" : ""}
           </span>
           <button type="button" className="link-button" onClick={onRemove} aria-label="إزالة الكود">

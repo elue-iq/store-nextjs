@@ -13,13 +13,13 @@ import {
   resubscribeIfNeeded,
   saveSubscription,
   turnOnPush,
-  type AppGift,
 } from "@/lib/app-push";
 import { site } from "@/lib/site";
 
-// The installed app's first open: a sheet asking to turn on notifications, with the thank-you
-// code (free delivery on the next order), put straight into the cart. «Not now» asks again in
-// three days. Also links this phone's notifications to the account once the customer signs in.
+// The installed app's first open: a sheet asking to turn on notifications. With the app gift,
+// the server sends the gift notification and the code goes straight into the cart (the customer
+// never sees or types it). «Not now» asks again in three days. Also links this phone's
+// notifications to the account once the customer signs in.
 const SNOOZE_KEY = "elue.appWelcome.snooze";
 const LINKED_KEY = "elue.push.linkedOwner";
 const SNOOZE_MS = 3 * 24 * 60 * 60 * 1000;
@@ -44,8 +44,7 @@ export function AppWelcome() {
   const cart = useCart();
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState<Step>("ask");
-  const [gift, setGift] = useState<AppGift | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [gift, setGift] = useState(false);
 
   // The first open of the installed app (or the first after «not now» expired).
   useEffect(() => {
@@ -87,6 +86,7 @@ export function AppWelcome() {
 
   const signedIn = auth.status === "signedIn";
   const withGift = appGiftOn();
+  const days = site.appGift.days === 2 ? "يومين" : `${site.appGift.days} أيام`;
 
   async function turnOn() {
     setStep("busy");
@@ -97,10 +97,10 @@ export function AppWelcome() {
         return;
       }
       if (signedIn) write(LINKED_KEY, auth.owner);
-      if (r.gift) {
-        setGift(r.gift);
+      if (r.giftSent) {
+        setGift(true);
         // Applied at checkout without typing (unless the customer already chose another code).
-        if (!cart.couponCode || cart.couponCode === "-") cart.setCouponCode(r.gift.code);
+        if (!cart.couponCode || cart.couponCode === "-") cart.setCouponCode(site.appGift.code);
       }
       setStep("done");
     } catch (err) {
@@ -114,45 +114,23 @@ export function AppWelcome() {
     setOpen(false);
   }
 
-  async function copy() {
-    if (!gift) return;
-    try {
-      await navigator.clipboard.writeText(gift.code);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {}
-  }
-
   return (
     <div className="app-welcome" role="dialog" aria-modal="true" aria-labelledby="app-welcome-title">
       <div className="app-welcome__sheet">
         {step === "done" ? (
           <>
-            <h2 id="app-welcome-title">تم، الإشعارات شغّالة</h2>
-            {gift ? (
-              <>
-                <p>
-                  دزّينالكم إشعار بهديتكم: {gift.title} على طلبكم الجاي من التطبيق. الكود بالسلة ويتطبّق وحده، وتبقى الإشعارات
-                  مفعّلة حتى يشتغل.
-                </p>
-                <button type="button" className="app-welcome__code" onClick={() => void copy()} dir="ltr">
-                  {gift.code}
-                  <small>{copied ? "انتسخ" : "نسخ"}</small>
-                </button>
-              </>
-            ) : (
-              <p>راح نخبركم بطلباتكم وعروضنا أول بأول.</p>
-            )}
+            <h2 id="app-welcome-title">{gift ? `${site.appGift.title} مفعّل` : "تم"}</h2>
+            <p>{gift ? `على طلبكم من التطبيق، خلال ${days}.` : "راح نخبركم بطلباتكم."}</p>
             <div className="app-welcome__actions">
               <Link href="/#flavors" className="btn btn--full" onClick={() => setOpen(false)}>
-                يلا نطلب
+                اطلبوا هسه
               </Link>
             </div>
           </>
         ) : step === "denied" ? (
           <>
             <h2 id="app-welcome-title">الإشعارات مطفّية</h2>
-            <p>تكدرون تشغّلونها من إعدادات الموبايل ← ÉLUE ← الإشعارات، وبعدها من «حسابي» تاخذون الكود.</p>
+            <p>شغّلوها من الإعدادات ← ÉLUE ← الإشعارات.</p>
             <div className="app-welcome__actions">
               <button type="button" className="btn btn--quiet btn--full" onClick={later}>
                 تمام
@@ -161,13 +139,9 @@ export function AppWelcome() {
           </>
         ) : (
           <>
-            <h2 id="app-welcome-title">هلا بيكم بتطبيق ÉLUE</h2>
-            <p>
-              {withGift
-                ? `فعّلوا الإشعارات وخذوا ${site.appGift.title} على طلبكم الجاي. ونخبركم بطلباتكم وعروضنا أول بأول.`
-                : "فعّلوا الإشعارات حتى نخبركم بطلباتكم وعروضنا أول بأول."}
-            </p>
-            {step === "error" && <p className="app-welcome__note">ما زبطت هالمرة. جرّبوا مرة ثانية.</p>}
+            <h2 id="app-welcome-title">{withGift ? site.appGift.title : "هلا بيكم"}</h2>
+            <p>{withGift ? "فعّلوا الإشعارات وينطبق على طلبكم." : "فعّلوا الإشعارات حتى نخبركم بطلباتكم."}</p>
+            {step === "error" && <p className="app-welcome__note">ما زبطت. جرّبوا مرة ثانية.</p>}
             <div className="app-welcome__actions">
               <button type="button" className="btn btn--full" onClick={() => void turnOn()} disabled={step === "busy"}>
                 {step === "busy" ? "لحظة…" : "تفعيل الإشعارات"}

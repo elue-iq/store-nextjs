@@ -8,18 +8,13 @@ import { site } from "@/lib/site";
 import Link from "next/link";
 import { appGiftOn, isIos, isStandalone, saveSubscription, swRegistration as registration } from "@/lib/app-push";
 
-// «حسابي»: notifications on this phone (web push) for the customer's own orders, with a
-// thank-you: a one-use code (site.appGift). Android and computers: right in the browser.
-// iPhone: only from the Home Screen (Apple's rule), so it shows the two steps first.
+// «حسابي»: notifications on this phone (web push) for the customer's own orders. The app gift
+// (site.appGift) is handled by the first-open sheet (AppWelcome) and applied at checkout.
+// iPhone: only from the Home Screen (Apple's rule), so it points to the install steps.
 type State = "loading" | "unsupported" | "ios-install" | "denied" | "off" | "on";
 type InstallPrompt = Event & { prompt: () => Promise<void> };
-type Gift = { code: string; title: string };
-
-// The gift (code) belongs to the installed app only: the website shows the way to the app.
-const giftOn = () => appGiftOn() && isStandalone();
-
-async function save(sub: PushSubscription): Promise<Gift | null> {
-  return (await saveSubscription(sub, true)).gift;
+async function save(sub: PushSubscription): Promise<void> {
+  await saveSubscription(sub, true);
 }
 
 async function forget(endpoint: string) {
@@ -32,9 +27,7 @@ export function AppNotifications() {
   const [state, setState] = useState<State>("loading");
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
-  const [gift, setGift] = useState<Gift | null>(null);
   const [installPrompt, setInstallPrompt] = useState<InstallPrompt | null>(null);
-  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     const onPrompt = (e: Event) => {
@@ -57,8 +50,7 @@ export function AppNotifications() {
       const sub = await reg?.pushManager.getSubscription();
       if (sub && Notification.permission === "granted") {
         setState("on");
-        const g = await save(sub).catch(() => null);
-        if (giftOn()) setGift(g);
+        await save(sub).catch(() => null);
       } else setState("off");
     })().catch(() => setState("unsupported"));
   }, [auth.status]);
@@ -80,9 +72,8 @@ export function AppNotifications() {
       const sub =
         (await reg.pushManager.getSubscription()) ??
         (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: vapidKeyBytes() as BufferSource }));
-      const g = await save(sub);
+      await save(sub);
       setState("on");
-      if (giftOn()) setGift(g);
     } catch {
       setNote("ما گدرنا نفعّل الإشعارات. جرّبوا مرة ثانية.");
     } finally {
@@ -107,7 +98,7 @@ export function AppNotifications() {
     }
   }
 
-  const offer = giftOn() ? `فعّلوها وخذوا ${site.appGift.title} على طلبكم الجاي.` : "فعّلوها حتى نخبركم بحالة طلبكم.";
+  const offer = "فعّلوها حتى نخبركم بطلباتكم.";
   const appInvite = appGiftOn() && !isStandalone();
 
   return (
@@ -115,26 +106,7 @@ export function AppNotifications() {
       <h2>إشعارات ÉLUE</h2>
       {state === "on" ? (
         <>
-          <p>الإشعارات شغّالة على هذا الجهاز: نخبركم بطلباتكم وعروضنا.</p>
-          {gift && (
-            <div className="app-notify__gift">
-              <span>
-                هديتكم: {gift.title}
-                <small> (مرة وحدة، اكتبوا الكود عند الطلب)</small>
-              </span>
-              <button
-                type="button"
-                className="app-notify__code"
-                dir="ltr"
-                onClick={() => {
-                  void navigator.clipboard?.writeText(gift.code).then(() => setCopied(true));
-                }}
-              >
-                {gift.code}
-                <small>{copied ? "تم النسخ" : "انسخ"}</small>
-              </button>
-            </div>
-          )}
+          <p>شغّالة على هذا الجهاز.</p>
           <button type="button" className="btn btn--small btn--quiet" disabled={busy} onClick={() => void turnOff()}>
             إيقاف
           </button>
@@ -155,16 +127,14 @@ export function AppNotifications() {
         </>
       ) : state === "ios-install" ? (
         <p>
-          على الآيفون الإشعارات تشتغل من تطبيق ÉLUE على الشاشة الرئيسية.{" "}
-          <Link href="/app">شلون أنزّل التطبيق؟</Link>
-          {appGiftOn() && ` وبعدها فعّلوا الإشعارات وخذوا ${site.appGift.title} على طلبكم الجاي من التطبيق.`}
+          على الآيفون تشتغل من تطبيق ÉLUE. <Link href="/app">نزّلوا التطبيق</Link>
         </p>
       ) : (
-        <p>الإشعارات مطفّية لهذا الموقع. فعّلوها من إعدادات الجهاز وارجعوا هنا.</p>
+        <p>مطفّية. فعّلوها من إعدادات الموبايل.</p>
       )}
       {appInvite && state !== "ios-install" && (
         <p>
-          {site.appGift.title} على طلبكم الجاي لمن تطلبون من تطبيق ÉLUE. <Link href="/app">شلون أنزّل التطبيق؟</Link>
+          <Link href="/app">{site.appGift.title} من تطبيق ÉLUE</Link>
         </p>
       )}
       {note && <p className="app-notify__note">{note}</p>}
