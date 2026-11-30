@@ -6915,3 +6915,163 @@ button:not(:disabled):active,
   color: var(--terracotta);
   font-size: 0.9rem;
 }
+
+
+/* ---- The customer app: first-open sheet (AppWelcome) and the install page (/app) ---- */
+.app-welcome {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(59, 42, 35, 0.38);
+  animation: app-welcome-fade 0.2s ease-out;
+}
+
+.app-welcome__sheet {
+  width: min(100%, 480px);
+  padding: 1.6rem 1.4rem calc(1.4rem + env(safe-area-inset-bottom));
+  border-radius: 22px 22px 0 0;
+  background: var(--paper);
+  box-shadow: 0 -10px 40px rgba(59, 42, 35, 0.18);
+  text-align: center;
+  animation: app-welcome-up 0.28s ease-out;
+}
+
+.app-welcome__sheet h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.3rem;
+  color: var(--cocoa);
+}
+
+.app-welcome__sheet p {
+  margin: 0 0 1.1rem;
+  color: var(--muted);
+}
+
+.app-welcome__actions {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.app-welcome__code {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.7rem;
+  margin: 0 auto 1.2rem;
+  padding: 0.55rem 1.3rem;
+  border: 1.5px dashed var(--terracotta);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--terracotta);
+  font: 700 1.25rem/1.2 var(--font-ar);
+  letter-spacing: 0.12em;
+  cursor: pointer;
+}
+
+.app-welcome__code small {
+  font-size: 0.78rem;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.app-welcome__note {
+  color: var(--error) !important;
+  font-size: 0.92rem;
+}
+
+@keyframes app-welcome-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes app-welcome-up {
+  from {
+    transform: translateY(40px);
+    opacity: 0;
+  }
+}
+
+.app-install {
+  max-width: 520px;
+  margin: 0 auto;
+  padding: 2rem var(--gutter) 3.5rem;
+}
+
+.app-install__head {
+  text-align: center;
+  margin-bottom: 1.6rem;
+}
+
+.app-install__logo {
+  display: block;
+  margin: 0 auto 1rem;
+  border-radius: 22px;
+  box-shadow: 0 8px 24px rgba(91, 58, 46, 0.2);
+}
+
+.app-install__head h1 {
+  margin: 0 0 0.4rem;
+  font-size: clamp(1.5rem, 5vw, 1.9rem);
+  color: var(--cocoa);
+}
+
+.app-install__head p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.app-install__card {
+  padding: 1.4rem 1.3rem;
+  border: 1px solid rgba(59, 42, 35, 0.12);
+  border-radius: var(--radius-label);
+  background: var(--paper);
+  display: grid;
+  gap: 0.9rem;
+}
+
+.app-install__card h2 {
+  margin: 0;
+  font-size: 1.15rem;
+  color: var(--cocoa);
+}
+
+.app-install__card p {
+  margin: 0;
+}
+
+.app-install__steps {
+  margin: 0;
+  padding-inline-start: 1.3rem;
+  display: grid;
+  gap: 0.7rem;
+}
+
+.app-install__steps li::marker {
+  color: var(--terracotta);
+  font-weight: 700;
+}
+
+.app-install__icon {
+  display: inline-block;
+  width: 1.25em;
+  height: 1.25em;
+  vertical-align: -0.25em;
+  color: var(--terracotta);
+}
+
+.app-install__after {
+  padding-top: 0.8rem;
+  border-top: 1px solid rgba(59, 42, 35, 0.1);
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.app-install__url {
+  font-weight: 700;
+  font-size: 1.2rem;
+  text-align: center;
+  color: var(--terracotta);
+}

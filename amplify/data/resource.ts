@@ -503,6 +503,15 @@ const schema = a
       .handler(a.handler.function(placeOrder)),
 
     // The thank-you code for a customer who turned on notifications (needs a saved phone).
+    // Saves this phone's notifications (web push), also before the visitor signs in; signed in,
+    // it links the phone to the account. Returns the app gift code when the gift is on.
+    appSubscribe: a
+      .mutation()
+      .arguments({ endpoint: a.string().required(), p256dh: a.string().required(), authKey: a.string().required(), device: a.string() })
+      .returns(a.json())
+      .authorization((allow) => [allow.publicApiKey(), allow.authenticated()])
+      .handler(a.handler.function(placeOrder)),
+
     appGift: a
       .mutation()
       .returns(a.json())

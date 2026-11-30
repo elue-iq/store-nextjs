@@ -16,6 +16,7 @@ import { GiftBanner } from "@/components/GiftBanner";
 import { MetaPixel } from "@/components/MetaPixel";
 import { ChromeGate } from "@/components/ChromeGate";
 import { ActivityIndicator } from "@/components/ActivityIndicator";
+import { AppWelcome } from "@/components/AppWelcome";
 import { site, siteUrl } from "@/lib/site";
 
 const description =
@@ -71,6 +72,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 <ChromeGate>
                   <Footer />
                   <CartBar />
+                  <AppWelcome />
                 </ChromeGate>
               </CartProvider>
             </StockProvider>

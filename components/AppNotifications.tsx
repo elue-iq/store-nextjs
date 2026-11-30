@@ -3,9 +3,10 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "./AuthProvider";
 import { dataClient } from "@/lib/data";
-import { parseJsonResult } from "@/lib/json-result";
 import { vapidKeyBytes } from "@/lib/push";
 import { site } from "@/lib/site";
+import Link from "next/link";
+import { appGiftOn, isIos, isStandalone, saveSubscription, swRegistration as registration } from "@/lib/app-push";
 
 // «حسابي»: notifications on this phone (web push) for the customer's own orders, with a
 // thank-you: a one-use code (site.appGift). Android and computers: right in the browser.
@@ -14,47 +15,15 @@ type State = "loading" | "unsupported" | "ios-install" | "denied" | "off" | "on"
 type InstallPrompt = Event & { prompt: () => Promise<void> };
 type Gift = { code: string; title: string };
 
-const isIos = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.userAgent.includes("Macintosh") && navigator.maxTouchPoints > 1);
-const isStandalone = () =>
-  window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+const giftOn = appGiftOn;
 
-const giftOn = () => site.appGift.enabled || process.env.NEXT_PUBLIC_STAGE !== "amplify";
-
-function deviceName(): string {
-  const ua = navigator.userAgent;
-  if (/iPhone/.test(ua)) return "iPhone";
-  if (/iPad/.test(ua)) return "iPad";
-  if (/Android/.test(ua)) return "Android";
-  if (/Mac/.test(ua)) return "Mac";
-  if (/Windows/.test(ua)) return "Windows";
-  return "جهاز";
-}
-
-async function registration() {
-  if (!("serviceWorker" in navigator)) return null;
-  return (await navigator.serviceWorker.getRegistration("/")) ?? (await navigator.serviceWorker.register("/sw.js", { scope: "/" }));
-}
-
-async function save(sub: PushSubscription) {
-  const { data } = await dataClient.models.CustomerPush.listCustomerPushByEndpoint({ endpoint: sub.endpoint }, { authMode: "userPool" });
-  if (data?.length) return;
-  const json = sub.toJSON();
-  const { errors } = await dataClient.models.CustomerPush.create(
-    { endpoint: sub.endpoint, p256dh: json.keys?.p256dh ?? "", authKey: json.keys?.auth ?? "", device: deviceName() },
-    { authMode: "userPool" },
-  );
-  if (errors?.length) throw new Error(errors[0].message);
+async function save(sub: PushSubscription): Promise<Gift | null> {
+  return (await saveSubscription(sub, true)).gift;
 }
 
 async function forget(endpoint: string) {
   const { data } = await dataClient.models.CustomerPush.listCustomerPushByEndpoint({ endpoint }, { authMode: "userPool" });
   await Promise.all((data ?? []).map((s) => dataClient.models.CustomerPush.delete({ id: s.id }, { authMode: "userPool" })));
-}
-
-async function loadGift(): Promise<Gift | null> {
-  const { data } = await dataClient.mutations.appGift({ authMode: "userPool" });
-  const r = parseJsonResult<{ code: string | null; title?: string }>(data);
-  return r?.code ? { code: r.code, title: r.title ?? "" } : null;
 }
 
 export function AppNotifications() {
@@ -87,8 +56,8 @@ export function AppNotifications() {
       const sub = await reg?.pushManager.getSubscription();
       if (sub && Notification.permission === "granted") {
         setState("on");
-        await save(sub).catch(() => {});
-        if (giftOn()) setGift(await loadGift().catch(() => null));
+        const g = await save(sub).catch(() => null);
+        if (giftOn()) setGift(g);
       } else setState("off");
     })().catch(() => setState("unsupported"));
   }, [auth.status]);
@@ -110,11 +79,11 @@ export function AppNotifications() {
       const sub =
         (await reg.pushManager.getSubscription()) ??
         (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: vapidKeyBytes() as BufferSource }));
-      await save(sub);
+      const g = await save(sub);
       setState("on");
-      if (giftOn()) setGift(await loadGift().catch(() => null));
+      if (giftOn()) setGift(g);
     } catch {
-      setNote("ما گدرنا نفعّل الإشعارات. جرّب مرة ثانية.");
+      setNote("ما گدرنا نفعّل الإشعارات. جرّبوا مرة ثانية.");
     } finally {
       setBusy(false);
     }
@@ -131,25 +100,25 @@ export function AppNotifications() {
       }
       setState("off");
     } catch {
-      setNote("ما گدرنا نطفّيها. جرّب مرة ثانية.");
+      setNote("ما گدرنا نطفّيها. جرّبوا مرة ثانية.");
     } finally {
       setBusy(false);
     }
   }
 
-  const offer = giftOn() ? `فعّلها واحصل على ${site.appGift.title} لطلبك القادم.` : "فعّلها حتى نخبرك بحالة طلبك.";
+  const offer = giftOn() ? `فعّلوها وخذوا ${site.appGift.title} على طلبكم الجاي.` : "فعّلوها حتى نخبركم بحالة طلبكم.";
 
   return (
     <section className="app-notify" aria-label="الإشعارات">
       <h2>إشعارات ÉLUE</h2>
       {state === "on" ? (
         <>
-          <p>الإشعارات شغّالة على هذا الجهاز: نخبرك باستلام طلبك.</p>
+          <p>الإشعارات شغّالة على هذا الجهاز: نخبركم بطلباتكم وعروضنا.</p>
           {gift && (
             <div className="app-notify__gift">
               <span>
-                هديتك: {gift.title}
-                <small> (مرة واحدة، اكتب الكود عند الطلب)</small>
+                هديتكم: {gift.title}
+                <small> (مرة وحدة، اكتبوا الكود عند الطلب)</small>
               </span>
               <button
                 type="button"
@@ -184,11 +153,12 @@ export function AppNotifications() {
         </>
       ) : state === "ios-install" ? (
         <p>
-          على الآيفون: افتح الموقع بسفاري، اضغط مشاركة ثم «إضافة إلى الشاشة الرئيسية»، وافتح ÉLUE من الشاشة الرئيسية، وبعدها فعّل الإشعارات من هنا.
-          {giftOn() && ` وتحصل على ${site.appGift.title} لطلبك القادم.`}
+          على الآيفون الإشعارات تشتغل من تطبيق ÉLUE على الشاشة الرئيسية.{" "}
+          <Link href="/app">شلون أنزّل التطبيق؟</Link>
+          {giftOn() && ` وبعدها فعّلوا الإشعارات وخذوا ${site.appGift.title} على طلبكم الجاي.`}
         </p>
       ) : (
-        <p>الإشعارات مرفوضة لهذا الموقع. فعّلها من إعدادات الجهاز وارجع هنا.</p>
+        <p>الإشعارات مطفّية لهذا الموقع. فعّلوها من إعدادات الجهاز وارجعوا هنا.</p>
       )}
       {note && <p className="app-notify__note">{note}</p>}
     </section>
