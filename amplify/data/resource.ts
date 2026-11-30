@@ -375,8 +375,11 @@ const schema = a
         device: a.string(),
         giftSentAt: a.datetime(), // the app gift notification was accepted for this phone (proof it works)
         owner: a.string(), // set by the server only (customers can't create or change rows)
+        // The customer's id (Cognito sub) as a plain field: the server matches and finds a
+        // customer's phones by it (reads return «owner» in a shortened form).
+        ownerSub: a.string(),
       })
-      .secondaryIndexes((index) => [index("endpoint"), index("owner")])
+      .secondaryIndexes((index) => [index("endpoint"), index("owner"), index("ownerSub")])
       // Written only by the server (appSubscribe): a customer can see and remove their own phones.
       .authorization((allow) => [allow.owner().to(["read", "delete"]), allow.group("ADMINS").to(["read"])]),
 

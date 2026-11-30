@@ -970,8 +970,7 @@ async function pushToTeam(msg: PushMessage, endpoint?: string) {
 async function pushToCustomer(order: OrderRecord) {
   try {
     if (!order.owner || order.createdBy) return; // team-entered orders: the customer is not on the site
-    const { data } = await client.models.CustomerPush.listCustomerPushByOwner({ owner: order.owner }, { limit: 20 });
-    const targets = (data ?? []).map((s) => ({ id: s.id, endpoint: s.endpoint, p256dh: s.p256dh, authKey: s.authKey }));
+    const targets = (await customerPhones(order.owner)).map((s) => ({ id: s.id, endpoint: s.endpoint, p256dh: s.p256dh, authKey: s.authKey }));
     if (!targets.length) return;
     const r = await sendPush(targets, {
       title: "استلمنا طلبك",
@@ -985,9 +984,24 @@ async function pushToCustomer(order: OrderRecord) {
   }
 }
 
+// A customer's id (Cognito sub) from an owner value ("sub::username", or just "sub").
+const subOf = (owner: string | null | undefined) => String(owner ?? "").split("::")[0];
+
+// All the phones saved for a customer (by the plain ownerSub; also the owner field, for rows
+// saved before ownerSub existed).
+async function customerPhones(owner: string) {
+  const sub = subOf(owner);
+  const [a, b] = await Promise.all([
+    client.models.CustomerPush.listCustomerPushByOwnerSub({ ownerSub: sub }, { limit: 20 }),
+    owner.includes("::") ? client.models.CustomerPush.listCustomerPushByOwner({ owner }, { limit: 20 }) : Promise.resolve({ data: [] }),
+  ]);
+  const seen = new Map<string, NonNullable<NonNullable<typeof a.data>[number]>>();
+  for (const r of [...(a.data ?? []), ...(b.data ?? [])]) if (r && !seen.has(r.id)) seen.set(r.id, r);
+  return [...seen.values()];
+}
+
 async function hasPush(owner: string): Promise<boolean> {
-  const { data } = await client.models.CustomerPush.listCustomerPushByOwner({ owner }, { limit: 1 });
-  return Boolean(data?.length);
+  return (await customerPhones(owner)).length > 0;
 }
 
 const appGiftOn = () => !PRODUCTION || site.appGift.enabled;
@@ -1017,11 +1031,11 @@ async function appGiftProblem(owner: string | null, device: string | null, phone
   const { data, errors } = await client.models.CustomerPush.listCustomerPushByEndpoint({ endpoint: device }, { limit: 5 });
   if (errors?.length) console.error("reading the app phone failed", JSON.stringify(errors).slice(0, 500));
   const row = (data ?? []).find(Boolean);
-  console.log("app gift check", JSON.stringify({ rows: data?.length ?? 0, hasRow: Boolean(row), giftSentAt: row?.giftSentAt ?? null, rowOwner: row?.owner ?? null, owner, phone }));
   if (!row?.giftSentAt) return "no_push";
-  if (owner && row.owner && row.owner !== owner) return "no_push"; // another account's phone
-  if (owner && !row.owner) {
-    const { errors } = await client.models.CustomerPush.update({ id: row.id, owner });
+  const rowSub = row.ownerSub || subOf(row.owner);
+  if (owner && rowSub && rowSub !== subOf(owner)) return "no_push"; // another account's phone
+  if (owner && !row.ownerSub) {
+    const { errors } = await client.models.CustomerPush.update({ id: row.id, owner, ownerSub: subOf(owner) });
     if (errors?.length) console.error("linking the app phone failed", JSON.stringify(errors));
   }
   let start = Date.parse(row.giftSentAt);
@@ -1030,10 +1044,7 @@ async function appGiftProblem(owner: string | null, device: string | null, phone
     if (kept !== null) start = kept;
     else {
       // The customer's first gift: the earliest of their phones.
-      if (owner) {
-        const { data: mine } = await client.models.CustomerPush.listCustomerPushByOwner({ owner }, { limit: 20 });
-        for (const r of mine ?? []) if (r.giftSentAt) start = Math.min(start, Date.parse(r.giftSentAt));
-      }
+      if (owner) for (const r of await customerPhones(owner)) if (r.giftSentAt) start = Math.min(start, Date.parse(r.giftSentAt));
       const { errors } = await client.models.AppGift.create({ phone, startedAt: new Date(start).toISOString() });
       if (errors?.length) console.error("saving the app gift start failed", JSON.stringify(errors));
     }
@@ -1098,7 +1109,10 @@ async function appSubscribe(event: {
   let saved: { id: string; giftSentAt?: string | null } | null = row ?? null;
   if (row) {
     const update: Record<string, string | null> = {};
-    if (owner && row.owner !== owner) update.owner = owner;
+    if (owner && row.ownerSub !== subOf(owner)) {
+      update.owner = owner;
+      update.ownerSub = subOf(owner);
+    }
     if (row.p256dh !== p256dh) update.p256dh = p256dh;
     if (row.authKey !== authKey) update.authKey = authKey;
     if (device && row.device !== device) update.device = device;
@@ -1108,7 +1122,7 @@ async function appSubscribe(event: {
     }
     await Promise.all(extra.map((x) => client.models.CustomerPush.delete({ id: x.id })));
   } else {
-    const { data: made, errors } = await client.models.CustomerPush.create({ endpoint, p256dh, authKey, device, ...(owner ? { owner } : {}) });
+    const { data: made, errors } = await client.models.CustomerPush.create({ endpoint, p256dh, authKey, device, ...(owner ? { owner, ownerSub: subOf(owner) } : {}) });
     if (errors?.length || !made) {
       console.error("saving a customer push failed", JSON.stringify(errors));
       throw new Error("save_failed");
