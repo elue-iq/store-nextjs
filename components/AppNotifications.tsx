@@ -15,7 +15,8 @@ type State = "loading" | "unsupported" | "ios-install" | "denied" | "off" | "on"
 type InstallPrompt = Event & { prompt: () => Promise<void> };
 type Gift = { code: string; title: string };
 
-const giftOn = appGiftOn;
+// The gift (code) belongs to the installed app only: the website shows the way to the app.
+const giftOn = () => appGiftOn() && isStandalone();
 
 async function save(sub: PushSubscription): Promise<Gift | null> {
   return (await saveSubscription(sub, true)).gift;
@@ -107,6 +108,7 @@ export function AppNotifications() {
   }
 
   const offer = giftOn() ? `فعّلوها وخذوا ${site.appGift.title} على طلبكم الجاي.` : "فعّلوها حتى نخبركم بحالة طلبكم.";
+  const appInvite = appGiftOn() && !isStandalone();
 
   return (
     <section className="app-notify" aria-label="الإشعارات">
@@ -155,10 +157,15 @@ export function AppNotifications() {
         <p>
           على الآيفون الإشعارات تشتغل من تطبيق ÉLUE على الشاشة الرئيسية.{" "}
           <Link href="/app">شلون أنزّل التطبيق؟</Link>
-          {giftOn() && ` وبعدها فعّلوا الإشعارات وخذوا ${site.appGift.title} على طلبكم الجاي.`}
+          {appGiftOn() && ` وبعدها فعّلوا الإشعارات وخذوا ${site.appGift.title} على طلبكم الجاي من التطبيق.`}
         </p>
       ) : (
         <p>الإشعارات مطفّية لهذا الموقع. فعّلوها من إعدادات الجهاز وارجعوا هنا.</p>
+      )}
+      {appInvite && state !== "ios-install" && (
+        <p>
+          {site.appGift.title} على طلبكم الجاي لمن تطلبون من تطبيق ÉLUE. <Link href="/app">شلون أنزّل التطبيق؟</Link>
+        </p>
       )}
       {note && <p className="app-notify__note">{note}</p>}
     </section>

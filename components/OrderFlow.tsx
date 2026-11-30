@@ -14,6 +14,7 @@ import { jarsLabel } from "./AddToCart";
 import { LoginPanel } from "./LoginPanel";
 import { SlotPicker } from "./SlotPicker";
 import { CouponBox, PriceLines, useQuote } from "./CouponBox";
+import { appDeviceNow } from "@/lib/app-push";
 import { RewardPicker } from "./RewardPicker";
 import { DEFAULT_SLOT, type SlotKey } from "@/lib/delivery-slot";
 import { DeliveryFields, type DeliveryFieldsHandle } from "./DeliveryFields";
@@ -59,13 +60,29 @@ export function OrderFlow() {
   const couponCode = cart.couponCode === "-" ? "" : cart.couponCode || cart.refCoupon?.code || "";
   // A loyalty reward picked by a signed-in customer (it replaces the discount code).
   const rewardId = signedIn && !auth.isAdmin ? cart.rewardId : "";
+  // The installed app with notifications on: its notification address (the app gift needs it).
+  const [appDevice, setAppDevice] = useState<string | null>(null);
+  const [appChecked, setAppChecked] = useState(false);
+  useEffect(() => {
+    const check = () =>
+      void appDeviceNow().then((d) => {
+        setAppDevice(d);
+        setAppChecked(true);
+      });
+    check();
+    // Back from the phone's settings (notifications turned on or off): check again.
+    const onVisible = () => document.visibilityState === "visible" && check();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, []);
   const { quote, loading: quoting } = useQuote({
     items: cart.items,
     couponCode: rewardId ? "" : couponCode,
     rewardId,
     refCode: cart.ref,
     signedIn: signedIn && !auth.isAdmin,
-    enabled: cart.ready && auth.status !== "loading",
+    appDevice,
+    enabled: cart.ready && auth.status !== "loading" && appChecked,
   });
   // The server's price when we have it (coupon, credit); the list price until then.
   const total = quote?.total ?? listTotal;
@@ -289,6 +306,7 @@ export function OrderFlow() {
         gifts: gifts.length ? JSON.stringify(gifts) : undefined,
         giftCampaignId: gifts.length ? offer?.id : undefined,
         marketingConsent: consent,
+        appDevice: appDevice || undefined,
       });
       // Gift jars are reported to Meta at price 0: they never add to the purchase value.
       const given = data?.giftNote ? [] : gifts;

@@ -369,7 +369,8 @@ async function findDeal(o: {
   phone: string | null;
   history: History | null;
   useCredit: boolean;
-  owner?: string | null; // the customer ordering for themselves (not the team): checks the app gift
+  owner?: string | null; // the customer ordering for themselves (not the team)
+  appDevice?: string | null; // the installed app's notification address (only sent from the app)
 }): Promise<Deal> {
   const linkCampaign = o.ref ? await campaignBySlug(o.ref) : null;
   const code = normalizeCode(o.couponCode) || normalizeCode(linkCampaign?.couponCode);
@@ -381,17 +382,16 @@ async function findDeal(o: {
     const previous = o.history.filter((h) => h.status !== "CANCELLED").length;
     problem = couponProblem(coupon, { now, jars: o.jars, customerUses: uses, previousOrders: previous });
   }
-  // The app gift (site.appGift.code): only for a customer whose phone has ÉLUE's notifications on.
-  let appOnly = false;
-  if (!problem && coupon && coupon.code === site.appGift.code && o.owner) appOnly = !(await hasPush(o.owner));
-  const usable = coupon && !problem && !appOnly ? coupon : null;
+  // The app gift (site.appGift.code): only from the installed app, with its notifications on.
+  const appProblem = !problem && coupon && coupon.code === site.appGift.code ? await appGiftProblem(o.owner ?? null, o.appDevice ?? null) : null;
+  const usable = coupon && !problem && !appProblem ? coupon : null;
   // The coupon's campaign (code shared by an influencer) counts first; else the link's.
   const couponCampaign = usable?.campaignId ? await campaignById(usable.campaignId) : null;
   const campaign = liveCampaign(couponCampaign) ? couponCampaign : linkCampaign;
   return {
     coupon: usable,
-    couponError: appOnly
-      ? "هذا الكود هدية لمن يفعّل إشعارات تطبيق ÉLUE. فعّلوها من «حسابي» وارجعوا للطلب."
+    couponError: appProblem
+      ? APP_GIFT_TEXT[appProblem]
       : code && problem
         ? couponProblemText(problem, coupon)
         : null,
@@ -580,6 +580,7 @@ async function placeOrderHandler(event: PlaceOrderEvent) {
     history,
     useCredit: !paid && !wholesale,
     owner: forCustomer || isTeam ? null : `${identity.sub}::${identity.username}`,
+    appDevice: forCustomer || isTeam ? null : String(args.appDevice ?? "").trim() || null,
   });
   if (reward) deal.coupon = null; // not even the link's code: the reward is the discount
   if (!wholesale && !reward && deal.couponError && normalizeCode(args.couponCode)) throw new Error(`coupon:${deal.couponError}`);
@@ -990,6 +991,27 @@ async function hasPush(owner: string): Promise<boolean> {
 
 const appGiftOn = () => !PRODUCTION || site.appGift.enabled;
 
+// The app gift's two hard rules: the order comes from the installed app (it sends this phone's
+// notification address), and that phone's notifications are on and saved for this customer.
+// A phone saved before sign-in (no account yet) is linked to the customer here.
+type AppGiftProblem = "not_app" | "no_push";
+const APP_GIFT_TEXT: Record<AppGiftProblem, string> = {
+  not_app: "كود التوصيل المجاني يشتغل بس من تطبيق ÉLUE والإشعارات مفعّلة. نزّلوا التطبيق من elue-iq.com/app.",
+  no_push: "فعّلوا إشعارات تطبيق ÉLUE حتى يشتغل كود التوصيل المجاني.",
+};
+async function appGiftProblem(owner: string | null, device: string | null): Promise<AppGiftProblem | null> {
+  if (!device) return "not_app";
+  const { data } = await client.models.CustomerPush.listCustomerPushByEndpoint({ endpoint: device }, { limit: 5 });
+  const row = (data ?? [])[0];
+  if (!row) return "no_push";
+  if (owner && row.owner && row.owner !== owner) return "no_push"; // another account's phone
+  if (owner && !row.owner) {
+    const { errors } = await client.models.CustomerPush.update({ id: row.id, owner });
+    if (errors?.length) console.error("linking the app phone failed", JSON.stringify(errors));
+  }
+  return null;
+}
+
 // The app gift's coupon (free delivery, once per customer), made the first time it is needed.
 async function ensureAppCoupon(): Promise<{ code: string; title: string }> {
   const code = site.appGift.code;
@@ -1041,6 +1063,7 @@ async function appSubscribe(event: { identity: unknown; arguments: { endpoint: s
 
   const { data: rows } = await client.models.CustomerPush.listCustomerPushByEndpoint({ endpoint }, { limit: 10 });
   const [row, ...extra] = rows ?? [];
+  let saved: { id: string; giftSentAt?: string | null } | null = row ?? null;
   if (row) {
     const update: Record<string, string | null> = {};
     if (owner && row.owner !== owner) update.owner = owner;
@@ -1053,13 +1076,28 @@ async function appSubscribe(event: { identity: unknown; arguments: { endpoint: s
     }
     await Promise.all(extra.map((x) => client.models.CustomerPush.delete({ id: x.id })));
   } else {
-    const { errors } = await client.models.CustomerPush.create({ endpoint, p256dh, authKey, device, ...(owner ? { owner } : {}) });
-    if (errors?.length) {
+    const { data: made, errors } = await client.models.CustomerPush.create({ endpoint, p256dh, authKey, device, ...(owner ? { owner } : {}) });
+    if (errors?.length || !made) {
       console.error("saving a customer push failed", JSON.stringify(errors));
       throw new Error("save_failed");
     }
+    saved = made;
   }
-  return JSON.stringify({ ok: true, linked: Boolean(owner), gift: appGiftOn() ? await ensureAppCoupon() : null });
+  // The gift itself arrives as a notification (once per phone): proof that notifications work.
+  let giftSent = false;
+  if (appGiftOn() && saved && !saved.giftSentAt) {
+    const gift = await ensureAppCoupon();
+    const r = await sendPush([{ id: saved.id, endpoint, p256dh, authKey }], {
+      title: "هديتكم من ÉLUE",
+      body: `${gift.title} على طلبكم الجاي من التطبيق. الكود ${gift.code} ينضاف وحده عند الطلب.`,
+      url: `/?coupon=${encodeURIComponent(gift.code)}`,
+      tag: "app-gift",
+    });
+    giftSent = r.sent > 0;
+    if (giftSent) await client.models.CustomerPush.update({ id: saved.id, giftSentAt: new Date().toISOString() });
+    else console.error("app gift notification not sent", JSON.stringify(r));
+  }
+  return JSON.stringify({ ok: true, linked: Boolean(owner), giftSent, gift: appGiftOn() ? await ensureAppCoupon() : null });
 }
 
 // pushTest: «تجربة» in the admin app sends one notification to that phone.
@@ -1255,7 +1293,15 @@ async function qiConfirm(event: { identity: unknown; arguments: { orderNumber: s
 
 // ---- Checkout price, affiliate visits ---------------------------------------------
 
-type QuoteArgs = { items: unknown; couponCode?: string | null; ref?: string | null; province?: string | null; phone?: string | null; rewardId?: string | null };
+type QuoteArgs = {
+  items: unknown;
+  couponCode?: string | null;
+  ref?: string | null;
+  province?: string | null;
+  phone?: string | null;
+  rewardId?: string | null;
+  appDevice?: string | null;
+};
 
 async function quote(event: { identity: unknown; arguments: QuoteArgs }) {
   const identity = event.identity as AppSyncIdentityCognito | null;
@@ -1308,6 +1354,7 @@ async function quote(event: { identity: unknown; arguments: QuoteArgs }) {
     history,
     useCredit: true,
     owner: !isTeam && identity && "sub" in identity && identity.sub ? `${identity.sub}::${identity.username}` : null,
+    appDevice: isTeam ? null : String(event.arguments.appDevice ?? "").trim() || null,
   });
   if (rewardRow) deal.coupon = null;
   const rule = rewardRow ? rewardRule(rewardRow) : deal.coupon ? ruleOf(deal.coupon) : null;

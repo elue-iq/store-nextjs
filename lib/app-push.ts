@@ -80,3 +80,24 @@ export async function turnOnPush(signedIn: boolean): Promise<{ permission: Notif
   const { gift } = await saveSubscription(sub, signedIn);
   return { permission, gift };
 }
+
+// The installed app with its notifications on: this phone's notification address, sent with the
+// quote and the order (the app gift needs it). A browser tab, or notifications off: null.
+export async function appDeviceNow(): Promise<string | null> {
+  if (!isStandalone()) return null;
+  try {
+    return (await currentSubscription())?.endpoint ?? null;
+  } catch {
+    return null;
+  }
+}
+
+// Installed app, notifications allowed, but the phone lost its subscription (e.g. reinstalled):
+// subscribe again quietly (no question: permission is already given) and save it.
+export async function resubscribeIfNeeded(signedIn: boolean): Promise<void> {
+  if (!isStandalone() || !pushSupported() || Notification.permission !== "granted") return;
+  const reg = await swRegistration();
+  if (!reg || (await reg.pushManager.getSubscription())) return;
+  const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: vapidKeyBytes() as BufferSource });
+  await saveSubscription(sub, signedIn);
+}

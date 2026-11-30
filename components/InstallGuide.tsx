@@ -148,7 +148,7 @@ export function InstallGuide() {
               اضغطوا <b>«إضافة»</b>، وافتحوا ÉLUE من الشاشة الرئيسية.
             </li>
           </ol>
-          {gift && <p className="app-install__after">أول ما تفتحونه يطلعلكم طلب الإشعارات: وافقوا، وياخذكم كود التوصيل المجاني.</p>}
+          {gift && <p className="app-install__after">أول ما تفتحونه يطلعلكم طلب الإشعارات: وافقوا، ويوصلكم إشعار بكود التوصيل المجاني. الكود يشتغل من التطبيق والإشعارات مفعّلة.</p>}
         </section>
       ) : where === "android" ? (
         <section className="app-install__card">
@@ -172,7 +172,7 @@ export function InstallGuide() {
               </ol>
             </>
           )}
-          {gift && <p className="app-install__after">افتحوا ÉLUE من الشاشة الرئيسية، وافقوا على الإشعارات، وياخذكم كود التوصيل المجاني.</p>}
+          {gift && <p className="app-install__after">افتحوا ÉLUE من الشاشة الرئيسية، وافقوا على الإشعارات، ويوصلكم إشعار بكود التوصيل المجاني. الكود يشتغل من التطبيق والإشعارات مفعّلة.</p>}
         </section>
       ) : (
         <section className="app-install__card">

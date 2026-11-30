@@ -373,6 +373,7 @@ const schema = a
         p256dh: a.string().required(),
         authKey: a.string().required(),
         device: a.string(),
+        giftSentAt: a.datetime(), // the app gift notification went to this phone
         owner: a.string().authorization((allow) => [allow.owner().to(["read", "delete"]), allow.group("ADMINS").to(["read"])]),
       })
       .secondaryIndexes((index) => [index("endpoint"), index("owner")])
@@ -467,6 +468,9 @@ const schema = a
         gifts: a.json(),
         giftCampaignId: a.string(),
         marketingConsent: a.boolean(),
+        // Sent only from the installed app with notifications on: this phone's notification
+        // address. The app gift (free delivery) works only with it (see place-order findDeal).
+        appDevice: a.string(),
       })
       .returns(a.ref("PlaceOrderResult"))
       .authorization((allow) => [allow.authenticated()])
@@ -487,7 +491,7 @@ const schema = a
     quote: a
       .query()
       // phone: the team pricing an order for this customer (ignored for anyone else).
-      .arguments({ items: a.json().required(), couponCode: a.string(), ref: a.string(), province: a.string(), phone: a.string(), rewardId: a.string() })
+      .arguments({ items: a.json().required(), couponCode: a.string(), ref: a.string(), province: a.string(), phone: a.string(), rewardId: a.string(), appDevice: a.string() })
       .returns(a.json())
       .authorization((allow) => [allow.publicApiKey(), allow.authenticated()])
       .handler(a.handler.function(placeOrder)),

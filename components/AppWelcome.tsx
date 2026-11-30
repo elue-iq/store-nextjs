@@ -4,7 +4,17 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useAuth } from "./AuthProvider";
 import { useCart } from "./CartProvider";
-import { appGiftOn, currentSubscription, isStandalone, pushSupported, saveSubscription, turnOnPush, type AppGift } from "@/lib/app-push";
+import { normalizeCode } from "@/lib/coupons";
+import {
+  appGiftOn,
+  currentSubscription,
+  isStandalone,
+  pushSupported,
+  resubscribeIfNeeded,
+  saveSubscription,
+  turnOnPush,
+  type AppGift,
+} from "@/lib/app-push";
 import { site } from "@/lib/site";
 
 // The installed app's first open: a sheet asking to turn on notifications, with the thank-you
@@ -46,6 +56,19 @@ export function AppWelcome() {
     if (snoozed && Date.now() - snoozed < SNOOZE_MS) return;
     const t = setTimeout(() => setOpen(true), 900);
     return () => clearTimeout(t);
+  }, [auth.status, auth.isAdmin]);
+
+  // A link with ?coupon=CODE (the gift notification opens one): the code goes into the cart.
+  useEffect(() => {
+    const code = normalizeCode(new URLSearchParams(window.location.search).get("coupon") ?? "");
+    if (code) cart.setCouponCode(code);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // The installed app, notifications allowed but the phone's subscription is gone: renew it.
+  useEffect(() => {
+    if (auth.status === "loading" || auth.isAdmin) return;
+    resubscribeIfNeeded(auth.status === "signedIn").catch((err) => console.error("renewing notifications failed", err));
   }, [auth.status, auth.isAdmin]);
 
   // Signed in on a phone whose notifications are on: link the phone to the account (once).
@@ -108,7 +131,10 @@ export function AppWelcome() {
             <h2 id="app-welcome-title">تم، الإشعارات شغّالة</h2>
             {gift ? (
               <>
-                <p>هذا كودكم للـ{gift.title} على طلبكم الجاي. حطّيناه بالسلة، يتطبّق وحده عند الطلب.</p>
+                <p>
+                  دزّينالكم إشعار بهديتكم: {gift.title} على طلبكم الجاي من التطبيق. الكود بالسلة ويتطبّق وحده، وتبقى الإشعارات
+                  مفعّلة حتى يشتغل.
+                </p>
                 <button type="button" className="app-welcome__code" onClick={() => void copy()} dir="ltr">
                   {gift.code}
                   <small>{copied ? "انتسخ" : "نسخ"}</small>
