@@ -1017,6 +1017,7 @@ async function appGiftProblem(owner: string | null, device: string | null, phone
   const { data, errors } = await client.models.CustomerPush.listCustomerPushByEndpoint({ endpoint: device }, { limit: 5 });
   if (errors?.length) console.error("reading the app phone failed", JSON.stringify(errors).slice(0, 500));
   const row = (data ?? []).find(Boolean);
+  console.log("app gift check", JSON.stringify({ rows: data?.length ?? 0, hasRow: Boolean(row), giftSentAt: row?.giftSentAt ?? null, rowOwner: row?.owner ?? null, owner, phone }));
   if (!row?.giftSentAt) return "no_push";
   if (owner && row.owner && row.owner !== owner) return "no_push"; // another account's phone
   if (owner && !row.owner) {
