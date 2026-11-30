@@ -374,7 +374,7 @@ const schema = a
         authKey: a.string().required(),
         device: a.string(),
         giftSentAt: a.datetime(), // the app gift notification was accepted for this phone (proof it works)
-        owner: a.string().authorization((allow) => [allow.owner().to(["read", "delete"]), allow.group("ADMINS").to(["read"])]),
+        owner: a.string(), // set by the server only (customers can't create or change rows)
       })
       .secondaryIndexes((index) => [index("endpoint"), index("owner")])
       // Written only by the server (appSubscribe): a customer can see and remove their own phones.

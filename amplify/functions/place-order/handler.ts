@@ -1007,14 +1007,16 @@ const APP_GIFT_TEXT: Record<AppGiftProblem, string> = {
 };
 
 async function appGiftStart(phone: string): Promise<number | null> {
-  const { data } = await client.models.AppGift.get({ phone });
+  const { data, errors } = await client.models.AppGift.get({ phone });
+  if (errors?.length) console.error("reading the app gift failed", JSON.stringify(errors).slice(0, 500));
   return data?.startedAt ? Date.parse(data.startedAt) : null;
 }
 
 async function appGiftProblem(owner: string | null, device: string | null, phone: string | null): Promise<AppGiftProblem | null> {
   if (!device) return "not_app";
-  const { data } = await client.models.CustomerPush.listCustomerPushByEndpoint({ endpoint: device }, { limit: 5 });
-  const row = (data ?? [])[0];
+  const { data, errors } = await client.models.CustomerPush.listCustomerPushByEndpoint({ endpoint: device }, { limit: 5 });
+  if (errors?.length) console.error("reading the app phone failed", JSON.stringify(errors).slice(0, 500));
+  const row = (data ?? []).find(Boolean);
   if (!row?.giftSentAt) return "no_push";
   if (owner && row.owner && row.owner !== owner) return "no_push"; // another account's phone
   if (owner && !row.owner) {
