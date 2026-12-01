@@ -34,12 +34,15 @@ export function AppOfferBanner() {
   const [sheet, setSheet] = useState(false);
   const quiet = QUIET.includes(pathname) || pathname.startsWith("/admin");
 
+  // Shown without waiting for the sign-in check (slow in Instagram's browser); hidden for the
+  // team once it is known. ?offer=1 shows it again (for testing).
   useEffect(() => {
-    if (!appGiftOn() || isStandalone() || quiet || auth.status === "loading" || auth.isAdmin) return;
-    if (!(isIos() || isAndroid()) || since(SHEET_KEY) < WEEK) return;
-    const t = setTimeout(() => setSheet(true), 2500);
+    if (!appGiftOn() || isStandalone() || quiet) return;
+    const forced = new URLSearchParams(window.location.search).get("offer") === "1";
+    if (!forced && (!(isIos() || isAndroid()) || since(SHEET_KEY) < WEEK)) return;
+    const t = setTimeout(() => setSheet(true), forced ? 300 : 2000);
     return () => clearTimeout(t);
-  }, [quiet, auth.status, auth.isAdmin]);
+  }, [quiet]);
 
   if (auth.isAdmin || quiet) return null;
 

@@ -30,16 +30,19 @@ export function ColdBanner() {
     return () => clearInterval(t);
   }, []);
 
-  const current = i % items.length;
+  const current = items[i % items.length];
   return (
     <aside className="top-info" aria-label="معلومات الطلب">
+      {/* Wide screens: all side by side. */}
       <ul className="top-info__list">
-        {items.map((it, n) => (
-          <li key={it.text} className={n === current ? "top-info__item is-current" : "top-info__item"}>
-            {it.href ? <Link href={it.href}>{it.text}</Link> : it.text}
-          </li>
+        {items.map((it) => (
+          <li key={it.text}>{it.href ? <Link href={it.href}>{it.text}</Link> : it.text}</li>
         ))}
       </ul>
+      {/* Phones: one at a time (a fresh element each time, so two never overlap). */}
+      <p className="top-info__one" key={current.text}>
+        {current.href ? <Link href={current.href}>{current.text}</Link> : current.text}
+      </p>
     </aside>
   );
 }

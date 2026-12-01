@@ -7133,29 +7133,36 @@ body:has(.admin-app) .app-offer {
   font-weight: 600;
 }
 
-.top-info__item a {
+.top-info a {
   color: inherit;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
+.top-info__one {
+  display: none;
+  margin: 0;
+  padding: 0.55rem var(--gutter);
+  text-align: center;
+  font-size: 0.86rem;
+  font-weight: 600;
+  line-height: 1.3;
+  animation: top-info-in 0.4s ease-out;
+}
+
+@keyframes top-info-in {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+}
+
 @media (max-width: 720px) {
   .top-info__list {
-    justify-content: center;
+    display: none;
   }
-  .top-info__item {
-    position: absolute;
-    inset-inline: var(--gutter);
-    text-align: center;
-    opacity: 0;
-    transform: translateY(6px);
-    transition: opacity 0.35s ease, transform 0.35s ease;
-    pointer-events: none;
-  }
-  .top-info__item.is-current {
-    opacity: 1;
-    transform: none;
-    pointer-events: auto;
+  .top-info__one {
+    display: block;
   }
 }
 
