@@ -14,11 +14,13 @@ async function privateKey(): Promise<string | null> {
   if (keyCache && Date.now() - keyCache.at < 10 * 60_000) return keyCache.value;
   // The secret's name comes from the shared prefix in AMPLIFY_SSM_ENV_CONFIG (a dedicated
   // env var would push the function past Lambda's 4 KB limit on live).
+  // A function without secrets of its own (customers) is given the name in VAPID_KEY_PARAM.
   const prefix = (process.env.AMPLIFY_SSM_ENV_CONFIG ?? "").match(/\/amplify\/shared\/[A-Za-z0-9]+\//)?.[0];
+  const name = process.env.VAPID_KEY_PARAM || (prefix ? `${prefix}VAPID_PRIVATE_KEY` : "");
   let value: string | null = null;
-  if (prefix) {
+  if (name) {
     try {
-      const r = await new SSMClient({}).send(new GetParameterCommand({ Name: `${prefix}VAPID_PRIVATE_KEY`, WithDecryption: true }));
+      const r = await new SSMClient({}).send(new GetParameterCommand({ Name: name, WithDecryption: true }));
       value = r.Parameter?.Value?.trim() || null;
     } catch (err) {
       if ((err as { name?: string }).name !== "ParameterNotFound") console.error("push: key read failed", (err as Error).message);

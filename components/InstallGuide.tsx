@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { appGiftOn, chromeIntent, inAppBrowser, isAndroid, isIos, isStandalone } from "@/lib/app-push";
 import { site } from "@/lib/site";
+import { track } from "@/lib/track";
 
 // The install page (/app): only the steps for the visitor's phone, as short as possible.
 // Inside Instagram/Facebook/TikTok the app cannot be installed, so first: open in the browser.
@@ -59,6 +60,7 @@ export function InstallGuide() {
   useEffect(() => {
     setHost(window.location.host);
     setAndroid(isAndroid());
+    track("install_page", { data: inAppBrowser() ?? (isStandalone() ? "installed" : isIos() ? "ios" : isAndroid() ? "android" : "desktop") });
     const own = IG_SHOTS[igLang()];
     if (own?.length) setShots(own);
     setWhere(isStandalone() ? "installed" : inAppBrowser() ? "inapp" : isIos() ? "ios" : isAndroid() ? "android" : "desktop");

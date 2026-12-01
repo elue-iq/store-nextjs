@@ -10,6 +10,9 @@ import { useCart } from "./CartProvider";
 import { useToast } from "./Toast";
 import { useAuth } from "./AuthProvider";
 import { useStock } from "./StockProvider";
+import { useCustomer } from "./CustomerProvider";
+import { cartConflicts } from "@/lib/care";
+import { track } from "@/lib/track";
 import { jarsLabel } from "./AddToCart";
 import { LoginPanel } from "./LoginPanel";
 import { SlotPicker } from "./SlotPicker";
@@ -52,6 +55,15 @@ export function OrderFlow() {
   const toast = useToast();
   const auth = useAuth();
   const stock = useStock();
+  // Care answers (allergies, diabetes): products in the cart that don't suit this customer.
+  const { care } = useCustomer();
+  const careConflicts = cartConflicts(cart.items.map((i) => i.slug), care);
+  const checkoutSeen = useRef(false);
+  useEffect(() => {
+    if (checkoutSeen.current || !cart.ready || !cart.items.length) return;
+    checkoutSeen.current = true;
+    track("checkout", { value: cart.items.reduce((n, i) => n + i.qty, 0) });
+  }, [cart.ready, cart.items]);
   // The jar price with the team's discount; the server prices the order the same way.
   const { lines, total: listTotal } = priceCart(cart.items, undefined, stock.priceOf);
   const jarCount = lines.reduce((n, l) => n + l.qty, 0);
@@ -320,6 +332,7 @@ export function OrderFlow() {
             sessionStorage.setItem("elue-gift-note", JSON.stringify({ orderNumber: data.orderNumber, note: data.giftNote }));
           } catch {}
         }
+        track("order", { data: data.orderNumber, value: charged });
         // Paying now: the order is kept until Qi confirms it; the cart is cleared on return.
         window.location.href = data.payUrl;
         return;
@@ -334,6 +347,7 @@ export function OrderFlow() {
           transfer: !onlineOk && payTransfer ? charged : null,
         });
         pixelPurchase(tracked, charged, data.orderNumber);
+        track("order", { data: data.orderNumber, value: charged });
         setStep("sent");
         cart.clear();
         if (cart.couponCode) cart.setCouponCode("");
@@ -778,6 +792,11 @@ export function OrderFlow() {
                   <a href={`/account?order=${encodeURIComponent(openOrder)}`}>عرض الطلب</a>
                 </p>
               </div>
+            )}
+            {careConflicts.length > 0 && (
+              <p className={careConflicts.some((c) => c.strong) ? "care-alert" : "care-alert care-alert--soft"} role="alert">
+                ⚠️ {careConflicts.map((c) => `${c.nameAr}: ${c.text}`).join(" · ")}
+              </p>
             )}
             {soldOutLines.length > 0 && (
               <p className="field-note" role="alert">

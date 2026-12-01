@@ -55,6 +55,9 @@ export function buildOrderMessage(o: {
   pointsSpent?: number | null;
   cashback?: number | null;
   campaignSlug?: string | null;
+  // The customer's care answers (lib/care.ts) and the products here that don't suit them.
+  care?: string | null;
+  careAlert?: string | null;
 }): string {
   const jars = o.lines.reduce((n, l) => n + l.qty, 0);
   const giftUnits = (o.gifts ?? []).reduce((n, g) => n + g.qty, 0);
@@ -94,6 +97,8 @@ export function buildOrderMessage(o: {
     o.paid || delivery !== "driver" ? null : site.paymentNote,
     site.courierNote,
     "",
+    o.careAlert ? `<b>🚫 انتبهوا: ${escapeHtml(o.careAlert)}. كلّموا العميل قبل التجهيز.</b>` : null,
+    o.care ? `<b>⚠️ حساسية/صحة العميل: ${escapeHtml(o.care)}</b>` : null,
     `الاسم: ${escapeHtml(o.name)}`,
     `الرقم: <a href="https://wa.me/${o.phone}">${ltr(formatIraqiMobile(o.phone))}</a>`,
     `العنوان: ${escapeHtml(fullAddress(o))}`,

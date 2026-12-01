@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { MAX_QTY_PER_LINE, type CartItem } from "@/lib/order-text";
 import { dataClient } from "@/lib/data";
 import { captureAttribution } from "@/lib/attribution";
+import { track } from "@/lib/track";
 
 // The cart lives in the customer's browser (localStorage). It survives page
 // reloads and failed orders, and is cleared only after an order goes through.
@@ -141,21 +142,29 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       setCouponCode,
       rewardId,
       setRewardId,
-      add: (slug, qty = 1) =>
-        update((prev) => ({ ...prev, [slug]: Math.min(MAX_QTY_PER_LINE, (prev[slug] ?? 0) + qty) })),
-      setQty: (slug, qty) =>
+      add: (slug, qty = 1) => {
+        track("add_to_cart", { slug, value: qty });
+        update((prev) => ({ ...prev, [slug]: Math.min(MAX_QTY_PER_LINE, (prev[slug] ?? 0) + qty) }));
+      },
+      setQty: (slug, qty) => {
+        const was = cart[slug] ?? 0;
+        if (qty > was) track("add_to_cart", { slug, value: qty - was });
+        else if (qty < was) track("remove_from_cart", { slug, value: was - Math.max(0, qty) });
         update((prev) => {
           const next = { ...prev };
           if (qty < 1) delete next[slug];
           else next[slug] = Math.min(MAX_QTY_PER_LINE, qty);
           return next;
-        }),
-      remove: (slug) =>
+        });
+      },
+      remove: (slug) => {
+        if (cart[slug]) track("remove_from_cart", { slug, value: cart[slug] });
         update((prev) => {
           const next = { ...prev };
           delete next[slug];
           return next;
-        }),
+        });
+      },
       clear: () => update(() => ({})),
     };
   }, [cart, ready, source, update, refState, couponCode, setCouponCode, rewardId, setRewardId]);

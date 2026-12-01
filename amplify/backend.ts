@@ -12,13 +12,14 @@ import { dispatch } from "./functions/dispatch/resource";
 import { submitReview } from "./functions/submit-review/resource";
 import { courierApp } from "./functions/courier-app/resource";
 import { igOrder } from "./functions/ig-order/resource";
+import { customers } from "./functions/customers/resource";
 import { FunctionUrlAuthType } from "aws-cdk-lib/aws-lambda";
 
 import { createAuthChallenge } from "./auth/create-auth-challenge/resource";
 import { verifyAuthChallenge } from "./auth/verify-auth-challenge/resource";
 import { CfnFunction } from "aws-cdk-lib/aws-lambda";
 
-const backend = defineBackend({ auth, data, placeOrder, modon, boxy, eatix, dispatch, submitReview, courierApp, igOrder, createAuthChallenge, verifyAuthChallenge });
+const backend = defineBackend({ auth, data, placeOrder, modon, boxy, eatix, dispatch, submitReview, courierApp, igOrder, customers, createAuthChallenge, verifyAuthChallenge });
 
 // Which copy this is: "amplify" = the live site; anything else (dev) is a test
 // copy that never sends real Modon orders or Telegram messages.
@@ -30,6 +31,7 @@ backend.eatix.addEnvironment("STAGE", stage);
 backend.dispatch.addEnvironment("STAGE", stage);
 backend.igOrder.addEnvironment("STAGE", stage);
 backend.submitReview.addEnvironment("STAGE", stage);
+backend.customers.addEnvironment("STAGE", stage);
 
 // Login settings for the website's Cognito app client:
 // - only the WhatsApp-code sign-in (custom auth) plus token refresh
@@ -62,11 +64,21 @@ backend.placeOrder.resources.lambda.addToRolePolicy(
 // Team notifications (web push, lib/push.ts): the private key is the secret VAPID_PRIVATE_KEY
 // (Hosting > Secrets), read the same way at runtime: until it is set, nothing is sent.
 const vapidKeyParam = `/amplify/shared/${process.env.AWS_APP_ID ?? "unknown"}/VAPID_PRIVATE_KEY`;
-for (const fn of [backend.placeOrder, backend.submitReview]) {
+for (const fn of [backend.placeOrder, backend.submitReview, backend.customers]) {
   fn.resources.lambda.addToRolePolicy(
     new PolicyStatement({ actions: ["ssm:GetParameter"], resources: [`arn:aws:ssm:${Stack.of(fn.resources.lambda).region}:${Stack.of(fn.resources.lambda).account}:parameter${vapidKeyParam}`] }),
   );
 }
+
+// customers sends notifications to groups of customers: the same VAPID key (it has no secrets of
+// its own, so the key's name is given here).
+backend.customers.addEnvironment("VAPID_KEY_PARAM", vapidKeyParam);
+
+// customers reads the signed-in customer's WhatsApp number from the login record.
+backend.customers.addEnvironment("USER_POOL_ID", userPool.userPoolId);
+backend.customers.resources.lambda.addToRolePolicy(
+  new PolicyStatement({ actions: ["cognito-idp:AdminGetUser"], resources: [userPool.userPoolArn] }),
+);
 
 // courierApp reads the courier's WhatsApp number from the login record.
 backend.courierApp.addEnvironment("USER_POOL_ID", userPool.userPoolId);

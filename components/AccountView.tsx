@@ -21,6 +21,7 @@ import { reviewPath } from "@/lib/reviews";
 import { formatPoints, pointsFor } from "@/lib/loyalty";
 import { PointsCard } from "./PointsCard";
 import { AppNotifications } from "./AppNotifications";
+import { CareSettings } from "./CareAsk";
 import { creditBalance } from "@/lib/coupons";
 import { checkDelivery, type DeliveryInfo, type FieldErrors } from "@/lib/validate";
 import { EMPTY_DELIVERY, loadProfile, saveProfile, type Profile } from "@/lib/profile";
@@ -253,7 +254,10 @@ export function AccountView() {
         {tab === "orders" ? (
           <MyOrders orders={orders} failed={failed} reload={reload} onOpen={openOrder} />
         ) : (
-          <MyDetails />
+          <>
+            <MyDetails />
+            <CareSettings />
+          </>
         )}
       </div>
 

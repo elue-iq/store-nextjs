@@ -4,6 +4,7 @@ import { dataClient } from "./data";
 import { parseJsonResult } from "./json-result";
 import { vapidKeyBytes } from "./push";
 import { site } from "./site";
+import { track } from "./track";
 
 
 const ua = () => (typeof navigator === "undefined" ? "" : navigator.userAgent);
@@ -91,6 +92,7 @@ export async function turnOnPush(signedIn: boolean): Promise<{ permission: Notif
     (await reg.pushManager.getSubscription()) ??
     (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: vapidKeyBytes() as BufferSource }));
   const { giftSent } = await saveSubscription(sub, signedIn);
+  track("push_on", { data: isStandalone() ? "app" : "browser" });
   return { permission, giftSent };
 }
 

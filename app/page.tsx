@@ -5,6 +5,7 @@ import { kcalText, nutNote, products, sharedPoints } from "@/lib/products";
 import { formatIQD, site, siteUrl } from "@/lib/site";
 import { JarLabel } from "@/components/JarLabel";
 import { AddToCartButton } from "@/components/AddToCart";
+import { CareNote } from "@/components/CareNote";
 import { DeliverySteps } from "@/components/DeliverySteps";
 
 const ingredients = [
@@ -95,6 +96,7 @@ export default function Home() {
                 </h3>
                 <ProductPrice slug={p.slug} className="flavor__price" />
               </div>
+              <CareNote slug={p.slug} compact />
               <AddToCartButton slug={p.slug} />
             </article>
             </Listed>

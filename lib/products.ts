@@ -8,6 +8,8 @@
 // A mixed jar (`mixOf`) has no label of its own: its calories are the range of the flavors
 // inside it, read from their labels (kcalText), and its page shows each flavor's allergens.
 
+import type { Allergen } from "./care";
+
 export type ProductSlug = "dark-chocolate" | "carrot" | "hazelnut" | "peanut-butter" | "mix";
 
 export type Product = {
@@ -28,6 +30,9 @@ export type Product = {
   // Main ingredients of this flavor, shown on the product page and in the
   // ingredients section. Names only, no quantities.
   ingredients: string[];
+  // What the approved label says it contains («Contains»), for the care warnings (lib/care.ts).
+  // A mixed jar: [] (its flavors' own lists are used).
+  allergens: Allergen[];
   image: string | null;
   // The printed nutrition label (same numbers as the jar's label), shown on the product page.
   // null for a mixed jar (each flavor inside has its own).
@@ -74,6 +79,7 @@ export const products: Product[] = [
     points: [],
     // CONFIRM: taken from the peanut butter description (Belgian chocolate, Dutch cocoa).
     ingredients: ["خضار", "شوكولاتة بلجيكية داكنة", "كاكاو هولندي خام", "بدائل سكر إسبانية المنشأ"],
+    allergens: ["soy"],
     image: "/products/dark-chocolate.jpg",
     nutrition: {
       image: "/products/nutrition/dark-chocolate.png",
@@ -109,6 +115,7 @@ export const products: Product[] = [
     points: [],
     // CONFIRM: white chocolate comes from the old store description; confirm the rest.
     ingredients: ["خضار", "جزر", "شوكولاتة بيضاء", "بدائل سكر إسبانية المنشأ"],
+    allergens: ["milk", "soy", "treenuts", "coconut"],
     image: "/products/carrot.jpg",
     nutrition: {
       image: "/products/nutrition/carrot.png",
@@ -144,6 +151,7 @@ export const products: Product[] = [
     points: [],
     // CONFIRM: based on the peanut butter description with hazelnut in place of peanut.
     ingredients: ["خضار", "شوكولاتة بلجيكية داكنة", "بندق", "كاكاو هولندي خام", "بدائل سكر إسبانية المنشأ"],
+    allergens: ["soy", "treenuts"],
     image: "/products/hazelnut.jpg",
     nutrition: {
       image: "/products/nutrition/hazelnut.png",
@@ -181,6 +189,7 @@ export const products: Product[] = [
       "بدائل سكر إسبانية المنشأ",
     ],
     ingredients: ["خضار", "شوكولاتة بلجيكية داكنة", "فول سوداني مملّح", "كاكاو هولندي خام", "بدائل سكر إسبانية المنشأ"],
+    allergens: ["soy", "peanuts"],
     image: "/products/peanut-butter.jpg",
     nutrition: {
       image: "/products/nutrition/peanut-butter.png",
@@ -215,6 +224,7 @@ export const products: Product[] = [
     taste: "تشكيلة من نكهاتنا الأربع في علبة واحدة",
     points: [],
     ingredients: ["شوكولاتة داكنة", "جزر", "شوكولاتة داكنة بالبندق", "شوكولاتة داكنة بالفول السوداني"],
+    allergens: [],
     image: null,
     nutrition: null,
     mixOf: ["dark-chocolate", "carrot", "hazelnut", "peanut-butter"],

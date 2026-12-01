@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useAuth } from "./AuthProvider";
 import { appGiftOn, chromeIntent, inAppBrowser, isAndroid, isIos, isStandalone } from "@/lib/app-push";
 import { site } from "@/lib/site";
+import { flushNow, track } from "@/lib/track";
 
 // On the website (not the installed app), on a phone: a popup with the free-delivery offer from
 // the app and one button to the install steps (/app). Once a week in Safari/Chrome; inside
@@ -73,7 +74,10 @@ export function AppOfferBanner() {
       });
     }
     if (reason !== "show" && reason !== "forced") return;
-    const t = setTimeout(() => setSheet(true), 300);
+    const t = setTimeout(() => {
+      setSheet(true);
+      track("offer_shown", { data: inApp ?? undefined });
+    }, 300);
     return () => clearTimeout(t);
   }, [quiet]);
 
@@ -111,6 +115,8 @@ export function AppOfferBanner() {
                 onClick={() => {
                   mark(SHEET_KEY);
                   setSheet(false);
+                  track("offer_click", { data: inAppBrowser() ?? undefined });
+                  flushNow();
                   // Android inside Instagram/Facebook: straight to Chrome. Elsewhere: the steps
                   // (inside Instagram on iPhone, the page points at Instagram's ••• menu).
                   if (inAppBrowser() && isAndroid()) window.location.href = chromeIntent(window.location.host);

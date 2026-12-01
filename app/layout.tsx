@@ -18,6 +18,8 @@ import { ChromeGate } from "@/components/ChromeGate";
 import { ActivityIndicator } from "@/components/ActivityIndicator";
 import { AppWelcome } from "@/components/AppWelcome";
 import { AppOfferBanner } from "@/components/AppOfferBanner";
+import { CustomerProvider } from "@/components/CustomerProvider";
+import { CareAsk } from "@/components/CareAsk";
 import { site, siteUrl } from "@/lib/site";
 
 const description =
@@ -62,6 +64,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <ActivityIndicator />
         <ToastProvider>
           <AuthProvider>
+            <CustomerProvider>
             <StockProvider>
               <CartProvider>
                 <Header />
@@ -75,9 +78,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                   <Footer />
                   <CartBar />
                   <AppWelcome />
+                  <CareAsk />
                 </ChromeGate>
               </CartProvider>
             </StockProvider>
+            </CustomerProvider>
           </AuthProvider>
         </ToastProvider>
       </body>

@@ -37,6 +37,7 @@ import { pendingReview } from "../../../lib/reviews";
 import { createPayment, getPaymentStatus, qiRawCreate, qiUrlTest, qiConfig, qiFor, qiOutcome, qiProbe, qiSummary, QI_SANDBOX, verifyNotification, type QiPayment } from "../../../lib/qi";
 import { GetFunctionUrlConfigCommand, LambdaClient } from "@aws-sdk/client-lambda";
 import { getProduct } from "../../../lib/products";
+import { cartConflicts, careSummary, cleanCare } from "../../../lib/care";
 import { catalogFrom, type Catalog } from "../../../lib/product-settings";
 import { pointsSummary, type PointsSummary } from "../../../lib/loyalty";
 import { liveReward, rewardProblem, rewardProblemText, rewardRule, rewardTitle, sortRewards, type Reward } from "../../../lib/rewards";
@@ -454,6 +455,24 @@ const giftItems = (picks: GiftPick[], campaignId: string) =>
 
 type PlaceOrderEvent = Parameters<Schema["placeOrder"]["functionHandler"]>[0];
 
+// The customer's care answers (customers function, lib/care.ts) kept on the order, and the
+// products in it that don't suit them, so the team sees both on the order and in Telegram.
+async function careFor(phone: string, slugs: string[]): Promise<{ care: string | null; alert: string | null }> {
+  try {
+    const { data } = await client.models.Customer.get({ phone });
+    if (!data) return { care: null, alert: null };
+    const answers = cleanCare({ allergies: data.allergies, diabetes: data.diabetes });
+    const conflicts = cartConflicts(slugs, { ...answers, answeredAt: data.careAt ?? null });
+    return {
+      care: careSummary(answers) || null,
+      alert: conflicts.length ? conflicts.map((c) => `${c.nameAr}: ${c.text}`).join("، ") : null,
+    };
+  } catch (err) {
+    console.error("reading care answers failed", (err as Error).message);
+    return { care: null, alert: null };
+  }
+}
+
 async function placeOrderHandler(event: PlaceOrderEvent) {
   const identity = event.identity as AppSyncIdentityCognito | null;
   const callerPhone = await customerPhone(identity);
@@ -640,6 +659,7 @@ async function placeOrderHandler(event: PlaceOrderEvent) {
       }
     }
     const giftUnits = gift ? gift.picks.reduce((n, g) => n + g.qty, 0) : 0;
+    const care = await careFor(phone, [...lines.map((l) => l.product.slug), ...(gift ? gift.picks.map((g) => g.slug) : [])]);
     const createOrder = (number: string) =>
       client.models.Order.create({
       id: orderId,
@@ -675,6 +695,8 @@ async function placeOrderHandler(event: PlaceOrderEvent) {
       giftUnits: giftUnits || null,
       giftCampaignId: gift?.campaignId ?? null,
       marketingConsent,
+      care: care.care,
+      careAlert: care.alert,
       total: pricing.total,
       subtotal: pricing.subtotal,
       discount: pricing.discount || null,
@@ -910,6 +932,8 @@ async function notifyTeam(order: OrderRecord): Promise<boolean> {
     rewardTitle: order.rewardTitle ? `${order.rewardTitle} · ${order.pointsSpent ?? 0} نقطة` : null,
     cashback: order.cashback ?? null,
     campaignSlug: order.campaignSlug ?? null,
+    care: order.care ?? null,
+    careAlert: order.careAlert ?? null,
   });
   // The dev copy never messages the team's Telegram group.
   const telegramSent = PRODUCTION && site.telegramAlerts ? await sendToTelegram(env.TELEGRAM_BOT_TOKEN, env.TELEGRAM_CHAT_ID, message) : false;

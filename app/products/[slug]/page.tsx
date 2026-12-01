@@ -7,6 +7,7 @@ import { getProduct, kcalText, kcalUnitAr, kcalUnitEn, mixParts, products, share
 import { formatIQD, siteUrl } from "@/lib/site";
 import { JarLabel } from "@/components/JarLabel";
 import { ProductBuyBox } from "@/components/AddToCart";
+import { CareNote, ProductSeen } from "@/components/CareNote";
 import { PixelViewContent } from "@/components/MetaPixel";
 
 type Props = { params: Promise<{ slug: string }> };
@@ -101,6 +102,8 @@ export default async function ProductPage({ params }: Props) {
           </p>
           <ProductPrice slug={product.slug} suffix=" للعلبة" className="product__price" />
           <PixelViewContent slug={product.slug} />
+          <ProductSeen slug={product.slug} />
+          <CareNote slug={product.slug} />
           <ProductBuyBox slug={product.slug} />
 
           <h2 className="product__subhead">ما الذي يميّزها؟</h2>
