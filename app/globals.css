@@ -7186,3 +7186,52 @@ body:has(.admin-app) .top-info {
   word-break: break-all;
   text-align: left;
 }
+
+/* iPhone inside Instagram: an arrow at the top-right corner, towards Instagram's ••• button. */
+.app-coach {
+  position: fixed;
+  top: 0.4rem;
+  right: 0.9rem;
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  pointer-events: none;
+  animation: app-coach-in 0.4s ease-out;
+}
+
+.app-coach__arrow {
+  width: 56px;
+  height: 56px;
+  color: var(--terracotta);
+  animation: app-coach-nudge 1.4s ease-in-out infinite;
+}
+
+.app-coach p {
+  margin: 0.2rem 0 0;
+  padding: 0.6rem 0.95rem;
+  border-radius: 14px;
+  background: var(--terracotta);
+  color: var(--paper);
+  font-size: 1.02rem;
+  box-shadow: 0 8px 24px rgba(59, 42, 35, 0.22);
+}
+
+@keyframes app-coach-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes app-coach-nudge {
+  50% {
+    transform: translate(3px, -4px);
+  }
+}
+
+.app-welcome__later {
+  justify-self: center;
+  padding: 0.3rem 1rem;
+  color: var(--muted);
+}

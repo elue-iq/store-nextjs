@@ -32,6 +32,9 @@ export function inAppBrowser(): "instagram" | "facebook" | "tiktok" | "snapchat"
   return null;
 }
 
+// Android: opens the install page in Chrome, out of Instagram/Facebook's own browser.
+export const chromeIntent = (host: string) => `intent://${host}/app#Intent;scheme=https;package=com.android.chrome;end`;
+
 export const pushSupported = () =>
   typeof window !== "undefined" && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 

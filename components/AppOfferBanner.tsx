@@ -3,7 +3,7 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useAuth } from "./AuthProvider";
-import { appGiftOn, inAppBrowser, isAndroid, isIos, isStandalone } from "@/lib/app-push";
+import { appGiftOn, chromeIntent, inAppBrowser, isAndroid, isIos, isStandalone } from "@/lib/app-push";
 import { site } from "@/lib/site";
 
 // On the website (not the installed app), on a phone: a popup with the free-delivery offer from
@@ -103,8 +103,7 @@ export function AppOfferBanner() {
       {sheet && (
         <div className="app-welcome" role="dialog" aria-modal="true" aria-labelledby="app-offer-title" onClick={closeSheet}>
           <div className="app-welcome__sheet" onClick={(e) => e.stopPropagation()}>
-            <h2 id="app-offer-title">عندكم {site.appGift.title}</h2>
-            <p>من تطبيق ÉLUE. أقل من دقيقة.</p>
+            <h2 id="app-offer-title">حمّلوا التطبيق واحصلوا على {site.appGift.title}</h2>
             <div className="app-welcome__actions">
               <button
                 type="button"
@@ -112,12 +111,15 @@ export function AppOfferBanner() {
                 onClick={() => {
                   mark(SHEET_KEY);
                   setSheet(false);
-                  router.push("/app");
+                  // Android inside Instagram/Facebook: straight to Chrome. Elsewhere: the steps
+                  // (inside Instagram on iPhone, the page points at Instagram's ••• menu).
+                  if (inAppBrowser() && isAndroid()) window.location.href = chromeIntent(window.location.host);
+                  else router.push("/app");
                 }}
               >
                 أريد {site.appGift.title}
               </button>
-              <button type="button" className="btn btn--quiet btn--full" onClick={closeSheet}>
+              <button type="button" className="link-button app-welcome__later" onClick={closeSheet}>
                 مو هسه
               </button>
             </div>

@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { appGiftOn, inAppBrowser, isAndroid, isIos, isStandalone } from "@/lib/app-push";
+import { appGiftOn, chromeIntent, inAppBrowser, isAndroid, isIos, isStandalone } from "@/lib/app-push";
 import { site } from "@/lib/site";
 
 // The install page (/app): only the steps for the visitor's phone, as short as possible.
@@ -33,7 +33,6 @@ export function InstallGuide() {
   const [where, setWhere] = useState<Where>("loading");
   const [prompt, setPrompt] = useState<InstallPrompt | null>(null);
   const [installed, setInstalled] = useState(false);
-  const [copied, setCopied] = useState(false);
   const [host, setHost] = useState("elue-iq.com");
   const [android, setAndroid] = useState(false);
 
@@ -53,14 +52,6 @@ export function InstallGuide() {
       window.removeEventListener("appinstalled", onInstalled);
     };
   }, []);
-
-  async function copyLink() {
-    try {
-      await navigator.clipboard.writeText(`https://${host}/app`);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2500);
-    } catch {}
-  }
 
   async function install() {
     if (!prompt) return;
@@ -88,26 +79,24 @@ export function InstallGuide() {
           )}
         </section>
       ) : where === "inapp" ? (
-        <section className="app-install__card">
-          <h2>افتحوا الصفحة بالمتصفح</h2>
-          <ol className="app-install__steps">
-            <li>
-              اضغطوا <b>{android ? "⋮" : "•••"}</b> فوق
-            </li>
-            <li>
-              <b>«فتح في المتصفح»</b>
-            </li>
-          </ol>
-          {android ? (
-            <a className="btn btn--full" href={`intent://${host}/app#Intent;scheme=https;package=com.android.chrome;end`}>
-              فتح بالمتصفح
+        android ? (
+          <section className="app-install__card">
+            <a className="btn btn--full" href={chromeIntent(host)}>
+              افتحوا بالمتصفح
             </a>
-          ) : (
-            <button type="button" className="btn btn--quiet btn--full" onClick={() => void copyLink()}>
-              {copied ? "انتسخ الرابط" : "نسخ الرابط"}
-            </button>
-          )}
-        </section>
+          </section>
+        ) : (
+          // iPhone inside Instagram: nothing can open Safari for them, so point at the ••• menu.
+          <div className="app-coach" role="note">
+            <svg className="app-coach__arrow" viewBox="0 0 48 48" aria-hidden="true">
+              <path d="M10 40 C 14 22, 24 14, 38 10" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+              <path d="M28 6 L 39 10 L 33 20" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            <p>
+              اضغطوا <b>•••</b> ← <b>«فتح في المتصفح»</b>
+            </p>
+          </div>
+        )
       ) : where === "ios" ? (
         <section className="app-install__card">
           <ol className="app-install__steps app-install__steps--big">
