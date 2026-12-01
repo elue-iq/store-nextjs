@@ -7187,15 +7187,15 @@ body:has(.admin-app) .top-info {
   text-align: left;
 }
 
-/* iPhone inside Instagram: two small pictures of Instagram's screens (where to tap). */
+/* iPhone inside Instagram: real screenshots of Instagram's screens, a ring on the spot to tap. */
 .app-shot {
   display: grid;
-  gap: 1.1rem;
+  gap: 1.3rem;
 }
 
 .app-shot__step {
   position: relative;
-  padding: 1rem 1rem 1rem 1rem;
+  padding: 0.75rem;
   border-radius: var(--radius-label);
   background: var(--paper);
   border: 1px solid rgba(59, 42, 35, 0.1);
@@ -7203,8 +7203,9 @@ body:has(.admin-app) .top-info {
 
 .app-shot__num {
   position: absolute;
-  top: -0.7rem;
-  inset-inline-start: 0.9rem;
+  z-index: 1;
+  top: -0.75rem;
+  inset-inline-start: 0.8rem;
   display: grid;
   place-items: center;
   width: 1.7rem;
@@ -7216,93 +7217,31 @@ body:has(.admin-app) .top-info {
   font-size: 0.95rem;
 }
 
-.app-shot__bar {
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-  padding: 0.55rem 0.6rem;
-  border-radius: 14px;
-  background: #1b1e22;
-  color: #fff;
+.app-shot__pic {
+  position: relative;
 }
 
-.app-shot__round {
-  flex: 0 0 auto;
-  display: grid;
-  place-items: center;
-  width: 2.3rem;
-  height: 2.3rem;
-  border-radius: 50%;
-  background: #5b5f64;
-  font-size: 1rem;
-  line-height: 1;
-}
-
-.app-shot__url {
-  flex: 1;
-  min-width: 0;
-  display: grid;
-  text-align: center;
-  line-height: 1.25;
-}
-
-.app-shot__url b {
-  font-size: 0.78rem;
-  font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.app-shot__url small {
-  font-size: 0.68rem;
-  color: #a7abb0;
-}
-
-.app-shot__round--tap {
-  letter-spacing: 0.08em;
-  box-shadow: 0 0 0 3px var(--terracotta);
-  animation: app-shot-pulse 1.4s ease-in-out infinite;
-}
-
-.app-shot__menu {
-  display: grid;
-  gap: 0.35rem;
-  padding: 0.5rem;
-  border-radius: 14px;
-  background: #f2f2f4;
-}
-
-.app-shot__row {
+.app-shot__pic img {
   display: block;
-  padding: 0.7rem 0.9rem;
-  border-radius: 10px;
-  background: #fff;
-  color: #1b1e22;
-  font: 600 0.95rem/1.2 -apple-system, "SF Pro Text", system-ui, sans-serif;
+  width: 100%;
+  height: auto;
+  border-radius: 12px;
+  border: 1px solid rgba(59, 42, 35, 0.08);
 }
 
-.app-shot__row--blank {
-  height: 2.4rem;
-  background: #fff;
-  opacity: 0.55;
-}
-
-.app-shot__row--tap {
-  box-shadow: 0 0 0 3px var(--terracotta);
+.app-shot__tap {
+  position: absolute;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border: 3px solid var(--terracotta);
+  border-radius: 50%;
+  pointer-events: none;
   animation: app-shot-pulse 1.4s ease-in-out infinite;
-}
-
-.app-shot__alt {
-  margin: 0.55rem 0 0;
-  text-align: center;
-  font-size: 0.9rem;
-  color: var(--muted);
 }
 
 @keyframes app-shot-pulse {
   50% {
-    box-shadow: 0 0 0 6px rgba(164, 90, 68, 0.35);
+    box-shadow: 0 0 0 6px rgba(164, 90, 68, 0.3);
   }
 }
 

@@ -11,6 +11,13 @@ import { site } from "@/lib/site";
 type Where = "loading" | "installed" | "inapp" | "ios" | "android" | "desktop";
 type InstallPrompt = Event & { prompt: () => Promise<void>; userChoice?: Promise<{ outcome: string }> };
 
+// Real screenshots of Instagram's in-app browser on iPhone (public/app/guide). `tap` is the
+// ring on the spot to tap, in % of the picture: centre x/y, width w (and height h for a row).
+type Shot = { src: string; w: number; h: number; tap: { x: number; y: number; w: number; h?: number } };
+const IG_SHOTS: Shot[] = [
+  { src: "/app/guide/ig-bar.webp", w: 900, h: 122, tap: { x: 90.5, y: 50, w: 12 } },
+];
+
 function IconShare() {
   return (
     <svg className="app-install__icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -86,30 +93,26 @@ export function InstallGuide() {
             </a>
           </section>
         ) : (
-          // iPhone inside Instagram: nothing can open Safari for them, so two pictures of
-          // Instagram's own screens show where to tap (its layout, so drawn left to right).
+          // iPhone inside Instagram: nothing can open Safari for them, so real screenshots of
+          // Instagram's screens, with a ring on the spot to tap.
           <section className="app-shot" aria-label="افتحوا الصفحة بالمتصفح">
-            <div className="app-shot__step">
-              <span className="app-shot__num">1</span>
-              <div className="app-shot__bar" dir="ltr" aria-hidden="true">
-                <span className="app-shot__round">✕</span>
-                <span className="app-shot__round">‹</span>
-                <span className="app-shot__url">
-                  <b>🔒 {host}</b>
-                  <small>Instagram</small>
-                </span>
-                <span className="app-shot__round app-shot__round--tap">•••</span>
+            {IG_SHOTS.map((shot, i) => (
+              <div className="app-shot__step" key={shot.src}>
+                <span className="app-shot__num">{i + 1}</span>
+                <div className="app-shot__pic">
+                  <Image src={shot.src} width={shot.w} height={shot.h} alt="" unoptimized />
+                  <span
+                    className="app-shot__tap"
+                    style={{
+                      left: `${shot.tap.x}%`,
+                      top: `${shot.tap.y}%`,
+                      width: `${shot.tap.w}%`,
+                      ...(shot.tap.h ? { height: `${shot.tap.h}%`, aspectRatio: "auto", borderRadius: 12 } : {}),
+                    }}
+                  />
+                </div>
               </div>
-            </div>
-            <div className="app-shot__step">
-              <span className="app-shot__num">2</span>
-              <div className="app-shot__menu" dir="ltr" aria-hidden="true">
-                <span className="app-shot__row app-shot__row--blank" />
-                <span className="app-shot__row app-shot__row--tap">Open in external browser</span>
-                <span className="app-shot__row app-shot__row--blank" />
-              </div>
-              <p className="app-shot__alt">أو: فتح في المتصفح</p>
-            </div>
+            ))}
           </section>
         )
       ) : where === "ios" ? (
