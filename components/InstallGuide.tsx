@@ -86,16 +86,31 @@ export function InstallGuide() {
             </a>
           </section>
         ) : (
-          // iPhone inside Instagram: nothing can open Safari for them, so point at the ••• menu.
-          <div className="app-coach" role="note">
-            <svg className="app-coach__arrow" viewBox="0 0 48 48" aria-hidden="true">
-              <path d="M10 40 C 14 22, 24 14, 38 10" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
-              <path d="M28 6 L 39 10 L 33 20" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-            <p>
-              اضغطوا <b>•••</b> ← <b>«فتح في المتصفح»</b>
-            </p>
-          </div>
+          // iPhone inside Instagram: nothing can open Safari for them, so two pictures of
+          // Instagram's own screens show where to tap (its layout, so drawn left to right).
+          <section className="app-shot" aria-label="افتحوا الصفحة بالمتصفح">
+            <div className="app-shot__step">
+              <span className="app-shot__num">1</span>
+              <div className="app-shot__bar" dir="ltr" aria-hidden="true">
+                <span className="app-shot__round">✕</span>
+                <span className="app-shot__round">‹</span>
+                <span className="app-shot__url">
+                  <b>🔒 {host}</b>
+                  <small>Instagram</small>
+                </span>
+                <span className="app-shot__round app-shot__round--tap">•••</span>
+              </div>
+            </div>
+            <div className="app-shot__step">
+              <span className="app-shot__num">2</span>
+              <div className="app-shot__menu" dir="ltr" aria-hidden="true">
+                <span className="app-shot__row app-shot__row--blank" />
+                <span className="app-shot__row app-shot__row--tap">Open in external browser</span>
+                <span className="app-shot__row app-shot__row--blank" />
+              </div>
+              <p className="app-shot__alt">أو: فتح في المتصفح</p>
+            </div>
+          </section>
         )
       ) : where === "ios" ? (
         <section className="app-install__card">

@@ -7187,46 +7187,122 @@ body:has(.admin-app) .top-info {
   text-align: left;
 }
 
-/* iPhone inside Instagram: an arrow at the top-right corner, towards Instagram's ••• button. */
-.app-coach {
-  position: fixed;
-  top: 0.4rem;
-  right: 0.9rem;
-  z-index: 90;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  pointer-events: none;
-  animation: app-coach-in 0.4s ease-out;
+/* iPhone inside Instagram: two small pictures of Instagram's screens (where to tap). */
+.app-shot {
+  display: grid;
+  gap: 1.1rem;
 }
 
-.app-coach__arrow {
-  width: 56px;
-  height: 56px;
-  color: var(--terracotta);
-  animation: app-coach-nudge 1.4s ease-in-out infinite;
+.app-shot__step {
+  position: relative;
+  padding: 1rem 1rem 1rem 1rem;
+  border-radius: var(--radius-label);
+  background: var(--paper);
+  border: 1px solid rgba(59, 42, 35, 0.1);
 }
 
-.app-coach p {
-  margin: 0.2rem 0 0;
-  padding: 0.6rem 0.95rem;
-  border-radius: 14px;
+.app-shot__num {
+  position: absolute;
+  top: -0.7rem;
+  inset-inline-start: 0.9rem;
+  display: grid;
+  place-items: center;
+  width: 1.7rem;
+  height: 1.7rem;
+  border-radius: 50%;
   background: var(--terracotta);
   color: var(--paper);
-  font-size: 1.02rem;
-  box-shadow: 0 8px 24px rgba(59, 42, 35, 0.22);
+  font-weight: 700;
+  font-size: 0.95rem;
 }
 
-@keyframes app-coach-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
+.app-shot__bar {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.55rem 0.6rem;
+  border-radius: 14px;
+  background: #1b1e22;
+  color: #fff;
 }
 
-@keyframes app-coach-nudge {
+.app-shot__round {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 2.3rem;
+  height: 2.3rem;
+  border-radius: 50%;
+  background: #5b5f64;
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.app-shot__url {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  text-align: center;
+  line-height: 1.25;
+}
+
+.app-shot__url b {
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.app-shot__url small {
+  font-size: 0.68rem;
+  color: #a7abb0;
+}
+
+.app-shot__round--tap {
+  letter-spacing: 0.08em;
+  box-shadow: 0 0 0 3px var(--terracotta);
+  animation: app-shot-pulse 1.4s ease-in-out infinite;
+}
+
+.app-shot__menu {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.5rem;
+  border-radius: 14px;
+  background: #f2f2f4;
+}
+
+.app-shot__row {
+  display: block;
+  padding: 0.7rem 0.9rem;
+  border-radius: 10px;
+  background: #fff;
+  color: #1b1e22;
+  font: 600 0.95rem/1.2 -apple-system, "SF Pro Text", system-ui, sans-serif;
+}
+
+.app-shot__row--blank {
+  height: 2.4rem;
+  background: #fff;
+  opacity: 0.55;
+}
+
+.app-shot__row--tap {
+  box-shadow: 0 0 0 3px var(--terracotta);
+  animation: app-shot-pulse 1.4s ease-in-out infinite;
+}
+
+.app-shot__alt {
+  margin: 0.55rem 0 0;
+  text-align: center;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+@keyframes app-shot-pulse {
   50% {
-    transform: translate(3px, -4px);
+    box-shadow: 0 0 0 6px rgba(164, 90, 68, 0.35);
   }
 }
 
