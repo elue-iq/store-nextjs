@@ -60,11 +60,19 @@ export type CareWarning = { contains: Allergen[]; traces: Allergen[] };
 
 // What this customer should know about this product (empty lists = nothing to say).
 // Gluten: no product has it, so a gluten answer never warns (and we never claim «gluten-free»).
+// People say «مكسرات» for peanuts too, and many allergic to one avoid the other: either answer
+// warns about both (peanut butter «تحتوي فول سوداني» for someone who chose «مكسرات»).
+const NUT_FAMILY: Allergen[] = ["treenuts", "peanuts"];
+function widen(allergies: Allergen[]): Allergen[] {
+  return allergies.some((a) => NUT_FAMILY.includes(a)) ? [...new Set([...allergies, ...NUT_FAMILY])] : allergies;
+}
+
 export function careWarning(p: Product, care: Care | null | undefined): CareWarning {
   if (!care?.allergies.length) return { contains: [], traces: [] };
   const holds = new Set(productAllergens(p));
-  const contains = care.allergies.filter((a) => holds.has(a));
-  const traces = care.allergies.filter((a) => !holds.has(a) && MAY_CONTAIN_TRACES.includes(a));
+  const mine = widen(care.allergies);
+  const contains = mine.filter((a) => holds.has(a));
+  const traces = mine.filter((a) => !holds.has(a) && MAY_CONTAIN_TRACES.includes(a));
   return { contains, traces };
 }
 
@@ -72,7 +80,9 @@ const join = (words: string[]) => words.join(" و");
 
 export function warningText(w: CareWarning): string | null {
   if (w.contains.length) return `تحتوي ${join(w.contains.map((a) => ALLERGEN_WORD[a]))}`;
-  if (w.traces.length) return `قد تحتوي آثار ${join(w.traces.map((a) => ALLERGEN_WORD[a]))}`;
+  // Traces of both kinds of nuts: one word is enough.
+  const traces = NUT_FAMILY.every((a) => w.traces.includes(a)) ? [...w.traces.filter((a) => !NUT_FAMILY.includes(a)), "treenuts" as Allergen] : w.traces;
+  if (traces.length) return `قد تحتوي آثار ${join(traces.map((a) => ALLERGEN_WORD[a]))}`;
   return null;
 }
 
