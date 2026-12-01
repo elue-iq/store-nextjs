@@ -11,12 +11,24 @@ import { site } from "@/lib/site";
 type Where = "loading" | "installed" | "inapp" | "ios" | "android" | "desktop";
 type InstallPrompt = Event & { prompt: () => Promise<void>; userChoice?: Promise<{ outcome: string }> };
 
-// Real screenshots of Instagram's in-app browser on iPhone (public/app/guide). `tap` is the
-// ring on the spot to tap, in % of the picture: centre x/y, width w (and height h for a row).
-type Shot = { src: string; w: number; h: number; tap: { x: number; y: number; w: number; h?: number } };
-const IG_SHOTS: Shot[] = [
-  { src: "/app/guide/ig-bar.webp", w: 900, h: 122, tap: { x: 90.5, y: 50, w: 12 } },
-];
+// Real screenshots of Instagram's in-app browser on iPhone (public/app/guide), one set per
+// Instagram language, so the visitor sees exactly their own screens. `tap` is the ring on the
+// spot to tap, in % of the picture: centre x/y, width w (and height h for a row).
+type Shot = { src: string; w: number; h: number; menu?: boolean; tap: { x: number; y: number; w: number; h?: number } };
+const IG_SHOTS: Record<string, Shot[]> = {
+  en: [
+    { src: "/app/guide/ig-bar.webp", w: 900, h: 122, tap: { x: 90.5, y: 50, w: 12 } },
+    { src: "/app/guide/ig-menu.webp", w: 601, h: 711, menu: true, tap: { x: 50, y: 14.6, w: 91, h: 20 } },
+  ],
+  ar: [], // Arabic Instagram screenshots go here; until then Arabic phones see the English set
+};
+
+// Instagram's language: its iPhone user agent carries it ("…; ar_IQ; ar; scale=…").
+function igLang(): string {
+  const inside = navigator.userAgent.match(/Instagram [^(]*\(([^)]*)\)/)?.[1] ?? "";
+  const token = inside.split(";").map((s) => s.trim()).find((s) => /^[a-z]{2,3}_[A-Za-z]{2,4}$/.test(s));
+  return (token ?? navigator.language ?? "en").slice(0, 2).toLowerCase();
+}
 
 function IconShare() {
   return (
@@ -42,10 +54,13 @@ export function InstallGuide() {
   const [installed, setInstalled] = useState(false);
   const [host, setHost] = useState("elue-iq.com");
   const [android, setAndroid] = useState(false);
+  const [shots, setShots] = useState<Shot[]>(IG_SHOTS.en);
 
   useEffect(() => {
     setHost(window.location.host);
     setAndroid(isAndroid());
+    const own = IG_SHOTS[igLang()];
+    if (own?.length) setShots(own);
     setWhere(isStandalone() ? "installed" : inAppBrowser() ? "inapp" : isIos() ? "ios" : isAndroid() ? "android" : "desktop");
     const onPrompt = (e: Event) => {
       e.preventDefault();
@@ -96,10 +111,10 @@ export function InstallGuide() {
           // iPhone inside Instagram: nothing can open Safari for them, so real screenshots of
           // Instagram's screens, with a ring on the spot to tap.
           <section className="app-shot" aria-label="افتحوا الصفحة بالمتصفح">
-            {IG_SHOTS.map((shot, i) => (
+            {shots.map((shot, i) => (
               <div className="app-shot__step" key={shot.src}>
                 <span className="app-shot__num">{i + 1}</span>
-                <div className="app-shot__pic">
+                <div className={shot.menu ? "app-shot__pic app-shot__pic--menu" : "app-shot__pic"}>
                   <Image src={shot.src} width={shot.w} height={shot.h} alt="" unoptimized />
                   <span
                     className="app-shot__tap"

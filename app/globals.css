@@ -7229,6 +7229,17 @@ body:has(.admin-app) .top-info {
   border: 1px solid rgba(59, 42, 35, 0.08);
 }
 
+.app-shot__pic--menu {
+  max-width: 15rem;
+  margin-inline: auto;
+}
+
+.app-shot__pic--menu img {
+  border: 0;
+  border-radius: 0;
+  filter: drop-shadow(0 4px 14px rgba(59, 42, 35, 0.16));
+}
+
 .app-shot__tap {
   position: absolute;
   aspect-ratio: 1;
