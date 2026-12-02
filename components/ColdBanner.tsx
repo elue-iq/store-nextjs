@@ -20,7 +20,8 @@ export function ColdBanner() {
 
   const items: Item[] = [
     ...(appOffer && !auth.isAdmin ? [{ text: `${site.appGift.title} من التطبيق`, href: "/app" }] : []),
-    { text: `اطلبوا قبل ${site.deliveryCutoff} · يوصلكم باچر` },
+    { text: "توصيل نفس اليوم ببغداد" },
+    { text: "خارج بغداد يوصلكم باچر" },
     { text: "الدفع عند الاستلام" },
     { text: site.coldNote.banner },
   ];
