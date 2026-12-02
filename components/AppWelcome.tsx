@@ -139,15 +139,15 @@ export function AppWelcome() {
           </>
         ) : (
           <>
+            <button type="button" className="app-welcome__close" onClick={later} disabled={step === "busy"} aria-label="إغلاق">
+              ✕
+            </button>
             <h2 id="app-welcome-title">{withGift ? site.appGift.title : "هلا بيكم"}</h2>
             <p>{withGift ? "فعّلوا الإشعارات وينطبق على طلبكم." : "فعّلوا الإشعارات حتى نخبركم بطلباتكم."}</p>
             {step === "error" && <p className="app-welcome__note">ما زبطت. جرّبوا مرة ثانية.</p>}
             <div className="app-welcome__actions">
               <button type="button" className="btn btn--full" onClick={() => void turnOn()} disabled={step === "busy"}>
                 {step === "busy" ? "لحظة…" : "تفعيل الإشعارات"}
-              </button>
-              <button type="button" className="btn btn--quiet btn--full" onClick={later} disabled={step === "busy"}>
-                مو هسه
               </button>
             </div>
           </>

@@ -107,6 +107,9 @@ export function AppOfferBanner() {
       {sheet && (
         <div className="app-welcome" role="dialog" aria-modal="true" aria-labelledby="app-offer-title" onClick={closeSheet}>
           <div className="app-welcome__sheet" onClick={(e) => e.stopPropagation()}>
+            <button type="button" className="app-welcome__close" onClick={closeSheet} aria-label="إغلاق">
+              ✕
+            </button>
             <h2 id="app-offer-title">حمّلوا التطبيق واحصلوا على {site.appGift.title}</h2>
             <div className="app-welcome__actions">
               <button
@@ -124,9 +127,6 @@ export function AppOfferBanner() {
                 }}
               >
                 أريد {site.appGift.title}
-              </button>
-              <button type="button" className="link-button app-welcome__later" onClick={closeSheet}>
-                مو هسه
               </button>
             </div>
           </div>
