@@ -25,7 +25,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!product) return {};
   if (lineOf(product) === "chocolate") {
     const title = product.nameEn;
-    const description = `${product.nameAr}: ${product.kcalPer10g} سعرة لكل 10 غ، محسوبة من الوصفة.`;
+    const description = `${product.nameAr}: ${product.kcalPer10g} سعرة لكل 10 غ، محسوبة من الوصفة. ${formatIQD(product.price)} للعبوة (${product.packG} غ تقريباً).`;
     return {
       title,
       description,
@@ -74,7 +74,12 @@ function ChocolatePage({ slug }: { slug: string }) {
             <strong dir="ltr">{product.kcalPer10g} kcal</strong>
             <span>لكل 10 غ</span>
           </p>
-          <ProductPrice slug={product.slug} className="product__price" />
+          {product.packG && product.kcalPer100g ? (
+            <p className="product__pack">
+              العبوة {product.packG} غ تقريباً، فيها حوالي {Math.round((product.packG * product.kcalPer100g) / 100)} سعرة.
+            </p>
+          ) : null}
+          <ProductPrice slug={product.slug} suffix=" للعبوة" className="product__price" />
           <ProductSeen slug={product.slug} />
           <CareNote slug={product.slug} />
           <ProductBuyBox slug={product.slug} />

@@ -7697,3 +7697,9 @@ button.tag-chip {
 [dir="ltr"] .gallery {
   --nudge: -2.2rem;
 }
+
+.product__pack {
+  margin-top: -0.35rem;
+  color: var(--muted);
+  font-size: 0.92rem;
+}

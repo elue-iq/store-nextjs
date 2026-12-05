@@ -29,8 +29,10 @@ export type ProductLine = "truffle" | "chocolate";
 export type Product = {
   slug: ProductSlug;
   line?: ProductLine; // not set = truffle
-  // Shown with «قريباً» and can't be ordered yet (no price, photos or label yet).
+  // Shown with «قريباً» and can't be ordered yet (no price yet).
   comingSoon?: boolean;
+  // The chocolate line: grams in one pack (about; it varies by a few grams).
+  packG?: number;
   // The chocolate line: calories per 10 g and per 100 g (from the recipe; no per-piece label).
   kcalPer10g?: number;
   kcalPer100g?: number;
@@ -99,6 +101,9 @@ export type ChocLabel = {
 };
 
 const PRICE = 15000;
+// The chocolate line: 6,000 IQD a pack of about 92 g (±3 g) (Sadeq, 5 Dec 2026).
+const CHOC_PRICE = 6000;
+const CHOC_PACK_G = 92;
 
 export const products: Product[] = [
   {
@@ -272,18 +277,19 @@ export const products: Product[] = [
   // brand and cocoa %: recalculate from its label when we have it.
   // Allergens: soy from the chocolate (the dark chocolate truffle's label shows it comes with
   // the chocolate), milk in the milk chocolate, tree nuts where the recipe has hazelnut/almond.
-  // CONFIRM before selling: price, size/format, photos, salt/vanilla in every recipe, the milk
-  // chocolate's label (soy?), whether these count toward free delivery (3 jars).
+  // On sale (Sadeq, 5 Dec 2026): 6,000 IQD a pack of ~92 g; stock is set on /admin «المنتجات».
+  // A pack counts like a jar (free delivery from 3, coupons, the order limit).
+  // CONFIRM: photos, salt/vanilla in every recipe, the milk chocolate's label (soy?).
   {
     slug: "choc-dark",
     line: "chocolate",
-    comingSoon: true,
+    packG: CHOC_PACK_G,
     nameEn: "Chocolate · Dark",
     nameAr: "دارك شوكولات",
     kcalPerPiece: null,
     kcalPer10g: 56,
     kcalPer100g: 560,
-    price: 0,
+    price: CHOC_PRICE,
     band: "#2E2926",
     taste: "شوكولاتة داكنة سادة",
     points: [],
@@ -303,13 +309,13 @@ export const products: Product[] = [
   {
     slug: "choc-dark-hazelnut",
     line: "chocolate",
-    comingSoon: true,
+    packG: CHOC_PACK_G,
     nameEn: "Chocolate · Dark Hazelnut",
     nameAr: "دارك شوكولات بالبندق",
     kcalPerPiece: null,
     kcalPer10g: 58,
     kcalPer100g: 576,
-    price: 0,
+    price: CHOC_PRICE,
     band: "#5A3E2B",
     taste: "شوكولاتة داكنة مع البندق",
     points: [],
@@ -329,13 +335,13 @@ export const products: Product[] = [
   {
     slug: "choc-dark-raisin-cardamom",
     line: "chocolate",
-    comingSoon: true,
+    packG: CHOC_PACK_G,
     nameEn: "Chocolate · Dark Raisin & Cardamom",
     nameAr: "دارك شوكولات بالزبيب والهيل",
     kcalPerPiece: null,
     kcalPer10g: 50,
     kcalPer100g: 500,
-    price: 0,
+    price: CHOC_PRICE,
     band: "#4A2E2A",
     taste: "شوكولاتة داكنة مع الزبيب والهيل",
     points: [],
@@ -355,13 +361,13 @@ export const products: Product[] = [
   {
     slug: "choc-milk-mango-almond",
     line: "chocolate",
-    comingSoon: true,
+    packG: CHOC_PACK_G,
     nameEn: "Chocolate · Milk Mango & Almond",
     nameAr: "ملك شوكولات بالمانجا واللوز",
     kcalPerPiece: null,
     kcalPer10g: 54,
     kcalPer100g: 537,
-    price: 0,
+    price: CHOC_PRICE,
     band: "#8A5A2B",
     taste: "شوكولاتة بالحليب مع المانجا المجففة واللوز",
     points: [],
@@ -381,13 +387,13 @@ export const products: Product[] = [
   {
     slug: "choc-milk-sweet-sour",
     line: "chocolate",
-    comingSoon: true,
+    packG: CHOC_PACK_G,
     nameEn: "Chocolate · Milk Sweet & Sour",
     nameAr: "ملك شوكولات حامض حلو",
     kcalPerPiece: null,
     kcalPer10g: 53,
     kcalPer100g: 535,
-    price: 0,
+    price: CHOC_PRICE,
     band: "#7A4B35",
     taste: "شوكولاتة بالحليب مع الزبيب والعنب المجفف الحامض",
     points: [],
