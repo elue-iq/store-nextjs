@@ -7703,3 +7703,11 @@ button.tag-chip {
   color: var(--muted);
   font-size: 0.92rem;
 }
+
+/* Nutrition pages: the truffles and the chocolate line in their own sections. */
+.nf-section { margin: 6px 0 -2px; font-size: 18px; font-weight: 800; color: var(--cocoa); }
+.nf-swatch { width: 84px; height: 84px; border-radius: 13px; flex-shrink: 0; display: grid; place-items: center; color: rgba(255, 255, 255, 0.9); font-family: var(--font-display); font-size: 18px; letter-spacing: 0.04em; }
+.nf-hero--choc { display: grid; place-items: center; height: 170px; color: rgba(255, 255, 255, 0.92); font-family: var(--font-display); font-size: 44px; letter-spacing: 0.04em; }
+.nf-facts--two .nf-facts__row { display: grid; grid-template-columns: minmax(0, 1fr) 76px 76px; gap: 6px; }
+.nf-facts--two .nf-facts__row dd { text-align: left; }
+.nf-facts__row--head { padding-top: 4px; border-top: 0; font-size: 12px; font-weight: 600; color: var(--muted); }
