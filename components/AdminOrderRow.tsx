@@ -107,6 +107,8 @@ export function OrderRow({
   const slot = o.status !== "DELIVERED" && o.status !== "CANCELLED" ? slotText(o) : null;
   const place = [o.province, o.area].filter(Boolean).join("، ") || fullAddress(o);
   const meta: { text: string; warn?: boolean; key: string }[] = [
+    // The customer's allergies/diabetes: a conflict with this order first, otherwise the answers.
+    ...(o.careAlert ? [{ key: "care", text: `🚫 ${o.careAlert}`, warn: true }] : o.care ? [{ key: "care", text: `⚠️ ${o.care}`, warn: true }] : []),
     ...(isWholesale(o) ? [{ key: "sale", text: o.businessName ? `جملة · ${o.businessName}` : "جملة" }] : []),
     ...(slot ? [{ key: "slot", text: slot }] : []),
     ...(o.payTransfer && !o.paid && o.status !== "CANCELLED" ? [{ key: "transfer", text: "بانتظار تحويل كي", warn: true }] : []),

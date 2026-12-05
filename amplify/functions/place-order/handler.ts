@@ -34,9 +34,10 @@ import { baghdadToday, cleanOrderDay, cleanSlotDate, DEFAULT_SLOT, onBaghdadDay,
 import { clientIp, cleanTracking, sendPurchase, type Tracking } from "./meta";
 import { sendOrderConfirmation } from "../../../lib/orderConfirmation";
 import { pendingReview } from "../../../lib/reviews";
-import { createPayment, getPaymentStatus, qiConfig, qiFor, qiOutcome, qiProbe, qiSummary, QI_SANDBOX, verifyNotification, type QiPayment } from "../../../lib/qi";
+import { createPayment, getPaymentStatus, qiRawCreate, qiUrlTest, qiConfig, qiFor, qiOutcome, qiProbe, qiSummary, QI_SANDBOX, verifyNotification, type QiPayment } from "../../../lib/qi";
 import { GetFunctionUrlConfigCommand, LambdaClient } from "@aws-sdk/client-lambda";
 import { getProduct } from "../../../lib/products";
+import { cartConflicts, careSummary, cleanCare } from "../../../lib/care";
 import { catalogFrom, type Catalog } from "../../../lib/product-settings";
 import { pointsSummary, type PointsSummary } from "../../../lib/loyalty";
 import { liveReward, rewardProblem, rewardProblemText, rewardRule, rewardTitle, sortRewards, type Reward } from "../../../lib/rewards";
@@ -369,6 +370,8 @@ async function findDeal(o: {
   phone: string | null;
   history: History | null;
   useCredit: boolean;
+  owner?: string | null; // the customer ordering for themselves (not the team)
+  appDevice?: string | null; // the installed app's notification address (only sent from the app)
 }): Promise<Deal> {
   const linkCampaign = o.ref ? await campaignBySlug(o.ref) : null;
   const code = normalizeCode(o.couponCode) || normalizeCode(linkCampaign?.couponCode);
@@ -380,13 +383,20 @@ async function findDeal(o: {
     const previous = o.history.filter((h) => h.status !== "CANCELLED").length;
     problem = couponProblem(coupon, { now, jars: o.jars, customerUses: uses, previousOrders: previous });
   }
-  const usable = coupon && !problem ? coupon : null;
+  // The app gift (site.appGift.code): only from the installed app, with its notifications on.
+  const appProblem =
+    !problem && coupon && coupon.code === site.appGift.code ? await appGiftProblem(o.owner ?? null, o.appDevice ?? null, o.owner ? o.phone : null) : null;
+  const usable = coupon && !problem && !appProblem ? coupon : null;
   // The coupon's campaign (code shared by an influencer) counts first; else the link's.
   const couponCampaign = usable?.campaignId ? await campaignById(usable.campaignId) : null;
   const campaign = liveCampaign(couponCampaign) ? couponCampaign : linkCampaign;
   return {
     coupon: usable,
-    couponError: code && problem ? couponProblemText(problem, coupon) : null,
+    couponError: appProblem
+      ? APP_GIFT_TEXT[appProblem]
+      : code && problem
+        ? couponProblemText(problem, coupon)
+        : null,
     hint: coupon && (!problem || problem === "min_jars") ? couponHint(ruleOf(coupon), o.jars) : null,
     campaign,
     credit: o.useCredit && o.history ? creditBalance(o.history) : 0,
@@ -444,6 +454,24 @@ const giftItems = (picks: GiftPick[], campaignId: string) =>
   });
 
 type PlaceOrderEvent = Parameters<Schema["placeOrder"]["functionHandler"]>[0];
+
+// The customer's care answers (customers function, lib/care.ts) kept on the order, and the
+// products in it that don't suit them, so the team sees both on the order and in Telegram.
+async function careFor(phone: string, slugs: string[]): Promise<{ care: string | null; alert: string | null }> {
+  try {
+    const { data } = await client.models.Customer.get({ phone });
+    if (!data) return { care: null, alert: null };
+    const answers = cleanCare({ allergies: data.allergies, diabetes: data.diabetes });
+    const conflicts = cartConflicts(slugs, { ...answers, answeredAt: data.careAt ?? null });
+    return {
+      care: careSummary(answers) || null,
+      alert: conflicts.length ? conflicts.map((c) => `${c.nameAr}: ${c.text}`).join("، ") : null,
+    };
+  } catch (err) {
+    console.error("reading care answers failed", (err as Error).message);
+    return { care: null, alert: null };
+  }
+}
 
 async function placeOrderHandler(event: PlaceOrderEvent) {
   const identity = event.identity as AppSyncIdentityCognito | null;
@@ -571,6 +599,8 @@ async function placeOrderHandler(event: PlaceOrderEvent) {
     phone,
     history,
     useCredit: !paid && !wholesale,
+    owner: forCustomer || isTeam ? null : `${identity.sub}::${identity.username}`,
+    appDevice: forCustomer || isTeam ? null : String(args.appDevice ?? "").trim() || null,
   });
   if (reward) deal.coupon = null; // not even the link's code: the reward is the discount
   if (!wholesale && !reward && deal.couponError && normalizeCode(args.couponCode)) throw new Error(`coupon:${deal.couponError}`);
@@ -629,6 +659,7 @@ async function placeOrderHandler(event: PlaceOrderEvent) {
       }
     }
     const giftUnits = gift ? gift.picks.reduce((n, g) => n + g.qty, 0) : 0;
+    const care = await careFor(phone, [...lines.map((l) => l.product.slug), ...(gift ? gift.picks.map((g) => g.slug) : [])]);
     const createOrder = (number: string) =>
       client.models.Order.create({
       id: orderId,
@@ -664,6 +695,8 @@ async function placeOrderHandler(event: PlaceOrderEvent) {
       giftUnits: giftUnits || null,
       giftCampaignId: gift?.campaignId ?? null,
       marketingConsent,
+      care: care.care,
+      careAlert: care.alert,
       total: pricing.total,
       subtotal: pricing.subtotal,
       discount: pricing.discount || null,
@@ -899,6 +932,8 @@ async function notifyTeam(order: OrderRecord): Promise<boolean> {
     rewardTitle: order.rewardTitle ? `${order.rewardTitle} · ${order.pointsSpent ?? 0} نقطة` : null,
     cashback: order.cashback ?? null,
     campaignSlug: order.campaignSlug ?? null,
+    care: order.care ?? null,
+    careAlert: order.careAlert ?? null,
   });
   // The dev copy never messages the team's Telegram group.
   const telegramSent = PRODUCTION && site.telegramAlerts ? await sendToTelegram(env.TELEGRAM_BOT_TOKEN, env.TELEGRAM_CHAT_ID, message) : false;
@@ -959,8 +994,7 @@ async function pushToTeam(msg: PushMessage, endpoint?: string) {
 async function pushToCustomer(order: OrderRecord) {
   try {
     if (!order.owner || order.createdBy) return; // team-entered orders: the customer is not on the site
-    const { data } = await client.models.CustomerPush.listCustomerPushByOwner({ owner: order.owner }, { limit: 20 });
-    const targets = (data ?? []).map((s) => ({ id: s.id, endpoint: s.endpoint, p256dh: s.p256dh, authKey: s.authKey }));
+    const targets = (await customerPhones(order.owner)).map((s) => ({ id: s.id, endpoint: s.endpoint, p256dh: s.p256dh, authKey: s.authKey }));
     if (!targets.length) return;
     const r = await sendPush(targets, {
       title: "استلمنا طلبك",
@@ -974,28 +1008,209 @@ async function pushToCustomer(order: OrderRecord) {
   }
 }
 
-// appGift: the thank-you for turning on notifications: a one-use code (free delivery on the next
-// order; «once per customer» is the coupon's own rule). Only for a customer whose phone is saved.
-async function appGift(event: { identity: unknown }) {
-  const identity = event.identity as AppSyncIdentityCognito | null;
-  if (!identity?.sub || !identity.username) throw new Error("not_signed_in");
-  if (PRODUCTION && !site.appGift.enabled) return JSON.stringify({ code: null, reason: "off" });
-  const owner = `${identity.sub}::${identity.username}`;
-  const { data: subs } = await client.models.CustomerPush.listCustomerPushByOwner({ owner }, { limit: 1 });
-  if (!subs?.length) return JSON.stringify({ code: null, reason: "no_push" });
+// A customer's id (Cognito sub) from an owner value ("sub::username", or just "sub").
+const subOf = (owner: string | null | undefined) => String(owner ?? "").split("::")[0];
+
+// All the phones saved for a customer (by the plain ownerSub; also the owner field, for rows
+// saved before ownerSub existed).
+async function customerPhones(owner: string) {
+  const sub = subOf(owner);
+  const [a, b] = await Promise.all([
+    client.models.CustomerPush.listCustomerPushByOwnerSub({ ownerSub: sub }, { limit: 20 }),
+    owner.includes("::") ? client.models.CustomerPush.listCustomerPushByOwner({ owner }, { limit: 20 }) : Promise.resolve({ data: [] }),
+  ]);
+  const seen = new Map<string, NonNullable<NonNullable<typeof a.data>[number]>>();
+  for (const r of [...(a.data ?? []), ...(b.data ?? [])]) if (r && !seen.has(r.id)) seen.set(r.id, r);
+  return [...seen.values()];
+}
+
+async function hasPush(owner: string): Promise<boolean> {
+  return (await customerPhones(owner)).length > 0;
+}
+
+const appGiftOn = () => !PRODUCTION || site.appGift.enabled;
+
+// The app gift's hard rules (site.appGift):
+// 1. the order comes from the installed app: it sends this phone's notification address;
+// 2. that phone's notifications work: the gift notification was accepted for it (giftSentAt),
+//    and it belongs to this customer (a phone saved before sign-in is linked here);
+// 3. within `days` of the customer's first gift (kept per WhatsApp number: reinstalling the
+//    app never restarts it). «Once per customer» is the coupon's own rule (perCustomer 1).
+type AppGiftProblem = "not_app" | "no_push" | "expired";
+const APP_GIFT_MS = site.appGift.days * 24 * 60 * 60 * 1000;
+const APP_GIFT_TEXT: Record<AppGiftProblem, string> = {
+  not_app: "التوصيل المجاني هدية لمن ينزّل تطبيق ÉLUE ويفعّل الإشعارات. الطلب لازم يكون من التطبيق: elue-iq.com/app.",
+  no_push: "فعّلوا إشعارات تطبيق ÉLUE حتى ينطبق التوصيل المجاني.",
+  expired: `انتهت هدية التوصيل المجاني. كانت صالحة ${site.appGift.days === 2 ? "ليومين" : `${site.appGift.days} أيام`} من تفعيل الإشعارات.`,
+};
+
+async function appGiftStart(phone: string): Promise<number | null> {
+  const { data, errors } = await client.models.AppGift.get({ phone });
+  if (errors?.length) console.error("reading the app gift failed", JSON.stringify(errors).slice(0, 500));
+  return data?.startedAt ? Date.parse(data.startedAt) : null;
+}
+
+async function appGiftProblem(owner: string | null, device: string | null, phone: string | null): Promise<AppGiftProblem | null> {
+  if (!device) return "not_app";
+  const { data, errors } = await client.models.CustomerPush.listCustomerPushByEndpoint({ endpoint: device }, { limit: 5 });
+  if (errors?.length) console.error("reading the app phone failed", JSON.stringify(errors).slice(0, 500));
+  const row = (data ?? []).find(Boolean);
+  if (!row?.giftSentAt) return "no_push";
+  const rowSub = row.ownerSub || subOf(row.owner);
+  if (owner && rowSub && rowSub !== subOf(owner)) return "no_push"; // another account's phone
+  if (owner && !row.ownerSub) {
+    const { errors } = await client.models.CustomerPush.update({ id: row.id, owner, ownerSub: subOf(owner) });
+    if (errors?.length) console.error("linking the app phone failed", JSON.stringify(errors));
+  }
+  // The clock started when this app first opened (AppStart), or at the latest when its gift
+  // notification was accepted; for a customer, the earliest of all their phones (AppGift).
+  let start = Date.parse(row.giftSentAt);
+  const opened = await appStartOf(row.visitor);
+  if (opened !== null) start = Math.min(start, opened);
+  if (phone) {
+    const kept = await appGiftStart(phone);
+    if (kept !== null) start = Math.min(start, kept);
+    else {
+      // The customer's first gift: the earliest of their phones.
+      if (owner)
+        for (const r of await customerPhones(owner)) {
+          if (r.giftSentAt) start = Math.min(start, Date.parse(r.giftSentAt));
+          const o = await appStartOf(r.visitor);
+          if (o !== null) start = Math.min(start, o);
+        }
+      const { errors } = await client.models.AppGift.create({ phone, startedAt: new Date(start).toISOString() });
+      if (errors?.length) console.error("saving the app gift start failed", JSON.stringify(errors));
+    }
+  }
+  return Date.now() - start > APP_GIFT_MS ? "expired" : null;
+}
+
+// When an installed app first opened (customers function, appGiftStatus).
+async function appStartOf(visitor: string | null | undefined): Promise<number | null> {
+  if (!visitor) return null;
+  const { data } = await client.models.AppStart.get({ visitor });
+  return data?.startedAt ? Date.parse(data.startedAt) : null;
+}
+
+// The customer already ordered with the app gift (not cancelled): it was once only.
+async function appGiftUsed(phone: string): Promise<boolean> {
+  const { data } = await client.models.Order.listOrderByPhone({ phone }, { limit: 200, selectionSet: ["couponCode", "status"] });
+  return (data ?? []).some((o) => o && o.couponCode === site.appGift.code && o.status !== "CANCELLED");
+}
+
+// The app gift's coupon (free delivery, once per customer), made the first time it is needed.
+async function ensureAppCoupon(): Promise<{ code: string; title: string }> {
   const code = site.appGift.code;
   const { data: existing } = await client.models.Coupon.get({ code });
   if (!existing) {
     const { errors } = await client.models.Coupon.create({
       code,
-      title: "هدية تفعيل الإشعارات",
+      title: "هدية تفعيل إشعارات التطبيق",
       kind: "FREE_DELIVERY",
       perCustomer: 1,
       active: true,
     });
     if (errors?.length) console.error("creating the app gift coupon failed", JSON.stringify(errors));
   }
-  return JSON.stringify({ code, title: site.appGift.title });
+  return { code, title: site.appGift.title };
+}
+
+// appGift: the thank-you for turning on notifications: a one-use code (free delivery on the next
+// order; «once per customer» is the coupon's own rule). Only for a customer whose phone is saved.
+async function appGift(event: { identity: unknown }) {
+  const identity = event.identity as AppSyncIdentityCognito | null;
+  if (!identity?.sub || !identity.username) throw new Error("not_signed_in");
+  if (!appGiftOn()) return JSON.stringify({ code: null, reason: "off" });
+  if (!(await hasPush(`${identity.sub}::${identity.username}`))) return JSON.stringify({ code: null, reason: "no_push" });
+  return JSON.stringify(await ensureAppCoupon());
+}
+
+// Push services browsers use (Chrome/Android, Safari/iPhone, Firefox, Edge). Anything else is refused.
+const PUSH_HOST = /^(fcm\.googleapis\.com|web\.push\.apple\.com|updates\.push\.services\.mozilla\.com|push\.services\.mozilla\.com|[a-z0-9-]+\.notify\.windows\.com)$/i;
+
+// appSubscribe: saves this phone's notifications. A visitor who isn't signed in is saved without an
+// account (ÉLUE can still reach the phone); the same phone signed in later is linked to the account.
+async function appSubscribe(event: {
+  identity: unknown;
+  arguments: { endpoint: string; p256dh: string; authKey: string; device?: string | null; installed?: boolean | null; visitor?: string | null };
+}) {
+  const a = event.arguments;
+  const visitor = /^[A-Za-z0-9-]{8,64}$/.test(String(a.visitor ?? "")) ? String(a.visitor) : null;
+  const endpoint = String(a.endpoint ?? "").trim();
+  let host = "";
+  try {
+    const u = new URL(endpoint);
+    host = u.protocol === "https:" ? u.hostname : "";
+  } catch {}
+  if (!host || !PUSH_HOST.test(host) || endpoint.length > 1000) throw new Error("bad_endpoint");
+  const p256dh = String(a.p256dh ?? "").trim().slice(0, 200);
+  const authKey = String(a.authKey ?? "").trim().slice(0, 100);
+  if (!p256dh || !authKey) throw new Error("bad_keys");
+  const device = String(a.device ?? "").trim().slice(0, 30) || null;
+  const identity = event.identity as AppSyncIdentityCognito | null;
+  if ((identity?.groups ?? []).includes("ADMINS")) return JSON.stringify({ ok: false, reason: "team" });
+  const owner = identity?.sub && identity.username ? `${identity.sub}::${identity.username}` : null;
+
+  const { data: rows } = await client.models.CustomerPush.listCustomerPushByEndpoint({ endpoint }, { limit: 10 });
+  const [row, ...extra] = rows ?? [];
+  let saved: { id: string; giftSentAt?: string | null } | null = row ?? null;
+  if (row) {
+    const update: Record<string, string | null> = {};
+    if (owner && row.ownerSub !== subOf(owner)) {
+      update.owner = owner;
+      update.ownerSub = subOf(owner);
+    }
+    if (row.p256dh !== p256dh) update.p256dh = p256dh;
+    if (row.authKey !== authKey) update.authKey = authKey;
+    if (device && row.device !== device) update.device = device;
+    if (visitor && row.visitor !== visitor) update.visitor = visitor;
+    if (Object.keys(update).length) {
+      const { errors } = await client.models.CustomerPush.update({ id: row.id, ...update });
+      if (errors?.length) console.error("updating a customer push failed", JSON.stringify(errors));
+    }
+    await Promise.all(extra.map((x) => client.models.CustomerPush.delete({ id: x.id })));
+  } else {
+    const { data: made, errors } = await client.models.CustomerPush.create({
+      endpoint,
+      p256dh,
+      authKey,
+      device,
+      ...(visitor ? { visitor } : {}),
+      ...(owner ? { owner, ownerSub: subOf(owner) } : {}),
+    });
+    if (errors?.length || !made) {
+      console.error("saving a customer push failed", JSON.stringify(errors));
+      throw new Error("save_failed");
+    }
+    saved = made;
+  }
+  // The gift arrives as a notification, once per phone, only in the installed app, while its
+  // clock (48 h from the app's first open; the customer's earliest phone) is still running and it
+  // was never used. The push service accepting it is the proof that notifications work (a
+  // made-up address is refused), so the gift needs it (appGiftProblem).
+  let giftSent = Boolean(saved?.giftSentAt);
+  let expired = false;
+  if (appGiftOn() && a.installed && saved && !saved.giftSentAt) {
+    const phone = owner ? await customerPhone(identity) : null;
+    const starts = [Date.now(), await appStartOf(visitor), phone ? await appGiftStart(phone) : null].filter((n): n is number => n !== null);
+    const endsAt = Math.min(...starts) + APP_GIFT_MS;
+    expired = endsAt <= Date.now();
+    const used = phone ? await appGiftUsed(phone) : false;
+    if (!expired && !used) {
+      const gift = await ensureAppCoupon();
+      const hours = Math.max(1, Math.floor((endsAt - Date.now()) / 3600_000));
+      const r = await sendPush([{ id: saved.id, endpoint, p256dh, authKey }], {
+        title: "هديتكم من ÉLUE",
+        body: `${gift.title} على طلبكم من التطبيق. باقي ${hours} ساعة.`,
+        url: `/?coupon=${encodeURIComponent(gift.code)}`,
+        tag: "app-gift",
+      });
+      giftSent = r.sent > 0;
+      if (giftSent) await client.models.CustomerPush.update({ id: saved.id, giftSentAt: new Date().toISOString() });
+      else console.error("app gift notification not sent", JSON.stringify(r));
+    }
+  }
+  return JSON.stringify({ ok: true, linked: Boolean(owner), giftSent, expired, days: site.appGift.days });
 }
 
 // pushTest: «تجربة» in the admin app sends one notification to that phone.
@@ -1126,7 +1341,7 @@ async function qiNotification(event: UrlEvent) {
 }
 
 // qiCheck (team only): which of the stored Qi values does Qi accept? Prints answers, never values.
-async function qiCheck(event: { identity: unknown; arguments?: { host?: string } }) {
+async function qiCheck(event: { identity: unknown; arguments?: { host?: string; finishUrl?: string; notificationUrl?: string; pairs?: [string, string][]; raw?: { finishUrl: string; notificationUrl: string; username?: string } } }) {
   const identity = event.identity as AppSyncIdentityCognito | null;
   if (!(identity?.groups ?? []).includes("ADMINS")) throw new Error("forbidden");
   const stored = qiConfig(env as unknown as Record<string, string>);
@@ -1136,6 +1351,26 @@ async function qiCheck(event: { identity: unknown; arguments?: { host?: string }
   if (asked) {
     if (!/^https:\/\/[a-z0-9.-]+\.qi\.iq$/i.test(asked)) return JSON.stringify({ error: "host must be https://*.qi.iq" });
     stored.host = asked;
+  }
+  // Optional: the docs' exact Create Payment request, raw answer (an accepted payment stays open to pay).
+  const raw = event.arguments?.raw;
+  if (raw?.finishUrl && raw?.notificationUrl) {
+    const cfg = raw.username ? { ...stored, username: String(raw.username) } : stored;
+    return JSON.stringify(await qiRawCreate(cfg, String(raw.finishUrl), String(raw.notificationUrl)));
+  }
+  // Optional: several [finishUrl, notificationUrl] pairs at once (accepted test payments are cancelled).
+  const pairs = Array.isArray(event.arguments?.pairs) ? event.arguments!.pairs!.slice(0, 12) : [];
+  if (pairs.length) {
+    const res: Record<string, string> = { host: stored.host };
+    for (const [f, n] of pairs) res[`${f} | ${n}`] = await qiUrlTest(stored, String(f), String(n));
+    return JSON.stringify(res);
+  }
+  // Optional: does Qi accept these two addresses for our terminal? (creates one unpaid 1,000 IQD payment)
+  const fin = String(event.arguments?.finishUrl ?? "").trim();
+  const note = String(event.arguments?.notificationUrl ?? "").trim();
+  if (fin && note) {
+    const r = await createPayment(stored, { orderNumber: "URLTEST", amount: 1000, finishUrl: fin, notificationUrl: note, name: "URL test", phone: "9647000000000" });
+    return JSON.stringify({ host: stored.host, finishUrl: fin, notificationUrl: note, result: r.ok ? "accepted" : r.error.slice(0, 200) });
   }
   const host = stored.host;
   const out: Record<string, string> = { host };
@@ -1171,7 +1406,15 @@ async function qiConfirm(event: { identity: unknown; arguments: { orderNumber: s
 
 // ---- Checkout price, affiliate visits ---------------------------------------------
 
-type QuoteArgs = { items: unknown; couponCode?: string | null; ref?: string | null; province?: string | null; phone?: string | null; rewardId?: string | null };
+type QuoteArgs = {
+  items: unknown;
+  couponCode?: string | null;
+  ref?: string | null;
+  province?: string | null;
+  phone?: string | null;
+  rewardId?: string | null;
+  appDevice?: string | null;
+};
 
 async function quote(event: { identity: unknown; arguments: QuoteArgs }) {
   const identity = event.identity as AppSyncIdentityCognito | null;
@@ -1223,6 +1466,8 @@ async function quote(event: { identity: unknown; arguments: QuoteArgs }) {
     phone,
     history,
     useCredit: true,
+    owner: !isTeam && identity && "sub" in identity && identity.sub ? `${identity.sub}::${identity.username}` : null,
+    appDevice: isTeam ? null : String(event.arguments.appDevice ?? "").trim() || null,
   });
   if (rewardRow) deal.coupon = null;
   const rule = rewardRow ? rewardRule(rewardRow) : deal.coupon ? ruleOf(deal.coupon) : null;
@@ -1405,6 +1650,7 @@ export const handler = async (event: unknown) => {
   // identity, request }); `info.fieldName` is the other common shape, kept for direct calls.
   const ev = event as { fieldName?: string; info?: { fieldName?: string } } | null;
   const field = ev?.fieldName ?? ev?.info?.fieldName;
+  if (field === "appSubscribe") return appSubscribe(event as Parameters<typeof appSubscribe>[0]);
   if (field === "appGift") return appGift(event as Parameters<typeof appGift>[0]);
   if (field === "qiCheck") return qiCheck(event as Parameters<typeof qiCheck>[0]);
   if (field === "qiConfirm") return qiConfirm(event as Parameters<typeof qiConfirm>[0]);

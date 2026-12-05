@@ -4,7 +4,7 @@
 //   system, old orders keep it, and the team can still sell it);
 // - discount: dinars off each jar (not a percentage), shown to customers as the old price crossed out.
 
-import type { Product } from "./products";
+import { getProduct, type Product } from "./products";
 
 export type ProductSettingRow = { slug: string; available: boolean; hidden?: boolean | null; discount?: number | null };
 
@@ -22,6 +22,7 @@ export type Catalog = {
   listed: (slug: string) => boolean; // is it shown in the shop
   hidden: (slug: string) => boolean;
   soldOut: (slug: string) => boolean;
+  comingSoon: (slug: string) => boolean; // not on sale yet (lib/products.ts comingSoon)
   discount: (p: Product) => number;
   price: (p: Product) => number; // the jar price customers pay (site price − discount)
 };
@@ -30,12 +31,14 @@ export function catalogFrom(rows: ProductSettingRow[] | null | undefined): Catal
   const by = new Map((rows ?? []).map((r) => [r.slug, r]));
   const hidden = (slug: string) => Boolean(by.get(slug)?.hidden);
   const soldOut = (slug: string) => by.get(slug)?.available === false;
+  const comingSoon = (slug: string) => Boolean(getProduct(slug)?.comingSoon);
   const discount = (p: Product) => cleanDiscount(by.get(p.slug)?.discount, p.price);
   return {
-    available: (slug) => !hidden(slug) && !soldOut(slug),
+    available: (slug) => !hidden(slug) && !soldOut(slug) && !comingSoon(slug),
     listed: (slug) => !hidden(slug),
     hidden,
     soldOut,
+    comingSoon,
     discount,
     price: (p) => p.price - discount(p),
   };

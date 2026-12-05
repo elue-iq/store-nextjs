@@ -248,7 +248,7 @@ export function AdminRewards({ orders, onOpenOrder }: { orders: Order[] | null; 
           <label>
             النكهة
             <select value={draft.slug} onChange={(e) => setDraft({ ...draft, slug: e.target.value })}>
-              {products.map((p) => (
+              {products.filter((p) => !p.comingSoon).map((p) => (
                 <option key={p.slug} value={p.slug}>
                   {p.nameAr}
                 </option>

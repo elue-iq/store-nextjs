@@ -16,6 +16,11 @@ import { GiftBanner } from "@/components/GiftBanner";
 import { MetaPixel } from "@/components/MetaPixel";
 import { ChromeGate } from "@/components/ChromeGate";
 import { ActivityIndicator } from "@/components/ActivityIndicator";
+import { AppWelcome } from "@/components/AppWelcome";
+import { AppOfferBanner } from "@/components/AppOfferBanner";
+import { CustomerProvider } from "@/components/CustomerProvider";
+import { CareAsk } from "@/components/CareAsk";
+import { AppGiftProvider } from "@/components/AppGiftProvider";
 import { site, siteUrl } from "@/lib/site";
 
 const description =
@@ -60,20 +65,27 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <ActivityIndicator />
         <ToastProvider>
           <AuthProvider>
+            <CustomerProvider>
+            <AppGiftProvider>
             <StockProvider>
               <CartProvider>
                 <Header />
                 <ChromeGate>
                   <ColdBanner />
                   <GiftBanner />
+                  <AppOfferBanner />
                 </ChromeGate>
                 <main>{children}</main>
                 <ChromeGate>
                   <Footer />
                   <CartBar />
+                  <AppWelcome />
+                  <CareAsk />
                 </ChromeGate>
               </CartProvider>
             </StockProvider>
+            </AppGiftProvider>
+            </CustomerProvider>
           </AuthProvider>
         </ToastProvider>
       </body>

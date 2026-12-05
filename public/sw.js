@@ -15,7 +15,7 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     self.registration.showNotification(msg.title || "ÉLUE", {
       body: msg.body || "",
-      icon: "/app/icon-192.png",
+      icon: "/app/v2/icon-192.png",
       tag: msg.tag || undefined,
       renotify: Boolean(msg.tag),
       lang: "ar",

@@ -6,6 +6,7 @@ import { eatix } from "../functions/eatix/resource";
 import { dispatch } from "../functions/dispatch/resource";
 import { submitReview } from "../functions/submit-review/resource";
 import { courierApp } from "../functions/courier-app/resource";
+import { customers } from "../functions/customers/resource";
 
 // Orders live in DynamoDB (one table, managed by Amplify).
 //
@@ -57,6 +58,10 @@ const schema = a
         giftCampaignId: a.string(),
         // The customer ticked «أوافق أستلم عروض ELUE على واتساب» at checkout.
         marketingConsent: a.boolean(),
+        // The customer's care answers when they ordered (lib/care.ts): «حليب، مكسرات · سكري»,
+        // and the products in the order that don't suit them. Shown to the team on the order.
+        care: a.string(),
+        careAlert: a.string(),
         status: a.ref("OrderStatus").required(),
         telegramSent: a.boolean(),
         // Number of the same order in the cashier system, typed in by the team.
@@ -373,10 +378,39 @@ const schema = a
         p256dh: a.string().required(),
         authKey: a.string().required(),
         device: a.string(),
-        owner: a.string().authorization((allow) => [allow.owner().to(["read", "delete"]), allow.group("ADMINS").to(["read"])]),
+        giftSentAt: a.datetime(), // the app gift notification was accepted for this phone (proof it works)
+        owner: a.string(), // set by the server only (customers can't create or change rows)
+        // The customer's id (Cognito sub) as a plain field: the server matches and finds a
+        // customer's phones by it (reads return «owner» in a shortened form).
+        ownerSub: a.string(),
+        visitor: a.string(), // the installed app's visitor id: its gift clock (AppStart)
       })
-      .secondaryIndexes((index) => [index("endpoint"), index("owner")])
-      .authorization((allow) => [allow.owner(), allow.group("ADMINS").to(["read"])]),
+      .secondaryIndexes((index) => [index("endpoint"), index("owner"), index("ownerSub")])
+      // Written only by the server (appSubscribe): a customer can see and remove their own phones.
+      .authorization((allow) => [allow.owner().to(["read", "delete"]), allow.group("ADMINS").to(["read"])]),
+
+    // The app gift per customer (WhatsApp number): when its window opened. One per customer
+    // for ever, so reinstalling the app never restarts it. Server only.
+    AppGift: a
+      .model({
+        phone: a.string().required(),
+        startedAt: a.datetime().required(),
+      })
+      .identifier(["phone"])
+      .authorization((allow) => [allow.group("ADMINS").to(["read"])]),
+
+    // The app gift's clock (48 h) starts the first time the installed app opens on a phone: one
+    // row per installed app (its visitor id, lib/track.ts), kept by the server so reopening the
+    // app never restarts it. Once the customer signs in, their number's start (AppGift) is the
+    // earliest of their phones, so reinstalling doesn't restart it either.
+    AppStart: a
+      .model({
+        visitor: a.string().required(),
+        startedAt: a.datetime().required(),
+        phone: a.string(),
+      })
+      .identifier(["visitor"])
+      .authorization((allow) => [allow.group("ADMINS").to(["read"])]),
 
     // Team-only prices, never shown to customers: the default wholesale jar price (lib/wholesale.ts).
     WholesaleSetting: a
@@ -396,6 +430,72 @@ const schema = a
       })
       .identifier(["slug"])
       .authorization((allow) => [allow.publicApiKey().to(["read"]), allow.group("ADMINS")]),
+
+    // ---- Knowing our customers (amplify/functions/customers) ----------------------------
+    // One record per customer (WhatsApp number), made at their first sign-in and kept up to
+    // date by the server: when they come, where from, what they look at, their care answers
+    // (allergies, diabetes: optional, theirs to change or clear) and the team's own tags.
+    // Order totals are read from the orders themselves. Team read only; the server writes.
+    Customer: a
+      .model({
+        phone: a.string().required(),
+        ownerSub: a.string(), // their account (Cognito sub)
+        name: a.string(),
+        firstSeenAt: a.datetime(),
+        lastSeenAt: a.datetime(),
+        signIns: a.integer(),
+        visits: a.integer(), // browsing sessions
+        views: a.integer(), // product pages opened
+        carts: a.integer(), // times they added to the cart
+        lastCartAt: a.datetime(),
+        viewed: a.json(), // { slug: times opened }
+        firstSource: a.string(), // how they first came (lib/customers.ts sourceOf)
+        lastSource: a.string(),
+        appAt: a.datetime(), // first opened the installed app
+        allergies: a.string().array(),
+        diabetes: a.boolean(),
+        careAt: a.datetime(), // when they answered (also «none»)
+        tags: a.string().array(), // the team's own tags
+        note: a.string(), // the team's note about them
+        lastPushAt: a.datetime(), // last marketing notification (one a day at most)
+      })
+      .identifier(["phone"])
+      .secondaryIndexes((index) => [index("ownerSub")])
+      .authorization((allow) => [allow.group("ADMINS").to(["read"])]),
+
+    // What visitors do on the site, one row per action (lib/track.ts). A visitor is a browser;
+    // `phone` is filled once they sign in (earlier rows of the same browser are linked then).
+    CustomerEvent: a
+      .model({
+        visitor: a.string().required(),
+        phone: a.string(),
+        type: a.string().required(),
+        at: a.datetime().required(),
+        slug: a.string(), // product
+        path: a.string(),
+        source: a.string(),
+        value: a.integer(), // quantity, total…
+        data: a.string(), // anything else, short
+      })
+      .secondaryIndexes((index) => [index("phone").sortKeys(["at"]), index("visitor").sortKeys(["at"])])
+      .authorization((allow) => [allow.group("ADMINS").to(["read"])]),
+
+    // A notification the team sent to a group of customers (by tag), and how it went.
+    PushCampaign: a
+      .model({
+        title: a.string().required(),
+        body: a.string().required(),
+        url: a.string(),
+        tags: a.string().array(),
+        createdBy: a.string(),
+        customers: a.integer(), // customers in the group
+        phones: a.integer(), // their devices with notifications on
+        sent: a.integer(),
+        failed: a.integer(),
+        skipped: a.integer(), // had a notification in the last day
+        opens: a.integer(),
+      })
+      .authorization((allow) => [allow.group("ADMINS").to(["read"])]),
 
     PlaceOrderResult: a.customType({
       id: a.string().required(),
@@ -467,6 +567,9 @@ const schema = a
         gifts: a.json(),
         giftCampaignId: a.string(),
         marketingConsent: a.boolean(),
+        // Sent only from the installed app with notifications on: this phone's notification
+        // address. The app gift (free delivery) works only with it (see place-order findDeal).
+        appDevice: a.string(),
       })
       .returns(a.ref("PlaceOrderResult"))
       .authorization((allow) => [allow.authenticated()])
@@ -487,7 +590,7 @@ const schema = a
     quote: a
       .query()
       // phone: the team pricing an order for this customer (ignored for anyone else).
-      .arguments({ items: a.json().required(), couponCode: a.string(), ref: a.string(), province: a.string(), phone: a.string(), rewardId: a.string() })
+      .arguments({ items: a.json().required(), couponCode: a.string(), ref: a.string(), province: a.string(), phone: a.string(), rewardId: a.string(), appDevice: a.string() })
       .returns(a.json())
       .authorization((allow) => [allow.publicApiKey(), allow.authenticated()])
       .handler(a.handler.function(placeOrder)),
@@ -503,6 +606,22 @@ const schema = a
       .handler(a.handler.function(placeOrder)),
 
     // The thank-you code for a customer who turned on notifications (needs a saved phone).
+    // Saves this phone's notifications (web push), also before the visitor signs in; signed in,
+    // it links the phone to the account. Returns the app gift code when the gift is on.
+    appSubscribe: a
+      .mutation()
+      .arguments({
+        endpoint: a.string().required(),
+        p256dh: a.string().required(),
+        authKey: a.string().required(),
+        device: a.string(),
+        installed: a.boolean(), // opened from the Home Screen (the gift is for the installed app only)
+        visitor: a.string(), // the installed app's visitor id (its gift clock, AppStart)
+      })
+      .returns(a.json())
+      .authorization((allow) => [allow.publicApiKey(), allow.authenticated()])
+      .handler(a.handler.function(placeOrder)),
+
     appGift: a
       .mutation()
       .returns(a.json())
@@ -619,6 +738,57 @@ const schema = a
       .handler(a.handler.function(dispatch)),
 
     // Eatix actions from the admin: send (again), cancel.
+    // Signed in: «this is me» (on sign-in and when the app opens). Makes or updates the
+    // customer record, links this browser's earlier activity, returns their care answers.
+    customerHello: a
+      .mutation()
+      .arguments({ visitor: a.string(), attribution: a.json(), installed: a.boolean(), name: a.string(), fresh: a.boolean() })
+      .returns(a.json())
+      .authorization((allow) => [allow.authenticated()])
+      .handler(a.handler.function(customers)),
+
+    // The customer's care answers (allergies, diabetes). Empty lists clear them.
+    customerCare: a
+      .mutation()
+      .arguments({ allergies: a.string().array(), diabetes: a.boolean() })
+      .returns(a.json())
+      .authorization((allow) => [allow.authenticated()])
+      .handler(a.handler.function(customers)),
+
+    // The installed app: its gift clock (starts at its first open; the customer's earliest phone
+    // once they are signed in), whether the gift was already used. Signed in or not.
+    appGiftStatus: a
+      .mutation()
+      .arguments({ visitor: a.string().required() })
+      .returns(a.json())
+      .authorization((allow) => [allow.publicApiKey(), allow.authenticated()])
+      .handler(a.handler.function(customers)),
+
+    // Activity from the site (lib/track.ts), a few actions at a time. Signed in or not.
+    track: a
+      .mutation()
+      .arguments({ visitor: a.string().required(), events: a.json().required() })
+      .returns(a.json())
+      .authorization((allow) => [allow.publicApiKey(), allow.authenticated()])
+      .handler(a.handler.function(customers)),
+
+    // Team: customers with their tags (list), one customer with their activity (get), the team's
+    // tags and note (setTags), notifications to a group: reach (pushPreview), send (pushSend).
+    customerAdmin: a
+      .mutation()
+      .arguments({
+        action: a.string().required(),
+        phone: a.string(),
+        tags: a.string().array(),
+        note: a.string(),
+        title: a.string(),
+        body: a.string(),
+        url: a.string(),
+      })
+      .returns(a.json())
+      .authorization((allow) => [allow.group("ADMINS")])
+      .handler(a.handler.function(customers)),
+
     eatix: a
       .mutation()
       .arguments({ action: a.string().required(), orderId: a.string() })
@@ -626,7 +796,7 @@ const schema = a
       .authorization((allow) => [allow.group("ADMINS")])
       .handler(a.handler.function(eatix)),
   })
-  .authorization((allow) => [allow.resource(placeOrder), allow.resource(modon), allow.resource(boxy), allow.resource(eatix), allow.resource(dispatch), allow.resource(submitReview), allow.resource(courierApp)]);
+  .authorization((allow) => [allow.resource(placeOrder), allow.resource(modon), allow.resource(boxy), allow.resource(eatix), allow.resource(dispatch), allow.resource(submitReview), allow.resource(courierApp), allow.resource(customers)]);
 
 export type Schema = ClientSchema<typeof schema>;
 

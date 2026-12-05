@@ -10,16 +10,20 @@ import { useCart } from "./CartProvider";
 import { useToast } from "./Toast";
 import { useAuth } from "./AuthProvider";
 import { useStock } from "./StockProvider";
+import { useCustomer } from "./CustomerProvider";
+import { cartConflicts } from "@/lib/care";
+import { track } from "@/lib/track";
 import { jarsLabel } from "./AddToCart";
 import { LoginPanel } from "./LoginPanel";
 import { SlotPicker } from "./SlotPicker";
 import { CouponBox, PriceLines, useQuote } from "./CouponBox";
+import { appDeviceNow } from "@/lib/app-push";
 import { RewardPicker } from "./RewardPicker";
 import { DEFAULT_SLOT, type SlotKey } from "@/lib/delivery-slot";
 import { DeliveryFields, type DeliveryFieldsHandle } from "./DeliveryFields";
 import { buildWhatsAppText, priceCart, type CartItem } from "@/lib/order-text";
 import { formatIraqiMobile } from "@/lib/phone";
-import { collectStatement, formatIQD, freeDeliveryFor, site } from "@/lib/site";
+import { formatIQD, freeDeliveryFor, site } from "@/lib/site";
 import { QiTransferBox } from "./QiTransfer";
 import { FreeDeliveryProgress } from "./CartBar";
 import { fullAddress } from "@/lib/iraq";
@@ -51,6 +55,15 @@ export function OrderFlow() {
   const toast = useToast();
   const auth = useAuth();
   const stock = useStock();
+  // Care answers (allergies, diabetes): products in the cart that don't suit this customer.
+  const { care } = useCustomer();
+  const careConflicts = cartConflicts(cart.items.map((i) => i.slug), care);
+  const checkoutSeen = useRef(false);
+  useEffect(() => {
+    if (checkoutSeen.current || !cart.ready || !cart.items.length) return;
+    checkoutSeen.current = true;
+    track("checkout", { value: cart.items.reduce((n, i) => n + i.qty, 0) });
+  }, [cart.ready, cart.items]);
   // The jar price with the team's discount; the server prices the order the same way.
   const { lines, total: listTotal } = priceCart(cart.items, undefined, stock.priceOf);
   const jarCount = lines.reduce((n, l) => n + l.qty, 0);
@@ -59,13 +72,29 @@ export function OrderFlow() {
   const couponCode = cart.couponCode === "-" ? "" : cart.couponCode || cart.refCoupon?.code || "";
   // A loyalty reward picked by a signed-in customer (it replaces the discount code).
   const rewardId = signedIn && !auth.isAdmin ? cart.rewardId : "";
+  // The installed app with notifications on: its notification address (the app gift needs it).
+  const [appDevice, setAppDevice] = useState<string | null>(null);
+  const [appChecked, setAppChecked] = useState(false);
+  useEffect(() => {
+    const check = () =>
+      void appDeviceNow().then((d) => {
+        setAppDevice(d);
+        setAppChecked(true);
+      });
+    check();
+    // Back from the phone's settings (notifications turned on or off): check again.
+    const onVisible = () => document.visibilityState === "visible" && check();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, []);
   const { quote, loading: quoting } = useQuote({
     items: cart.items,
     couponCode: rewardId ? "" : couponCode,
     rewardId,
     refCode: cart.ref,
     signedIn: signedIn && !auth.isAdmin,
-    enabled: cart.ready && auth.status !== "loading",
+    appDevice,
+    enabled: cart.ready && auth.status !== "loading" && appChecked,
   });
   // The server's price when we have it (coupon, credit); the list price until then.
   const total = quote?.total ?? listTotal;
@@ -289,6 +318,7 @@ export function OrderFlow() {
         gifts: gifts.length ? JSON.stringify(gifts) : undefined,
         giftCampaignId: gifts.length ? offer?.id : undefined,
         marketingConsent: consent,
+        appDevice: appDevice || undefined,
       });
       // Gift jars are reported to Meta at price 0: they never add to the purchase value.
       const given = data?.giftNote ? [] : gifts;
@@ -302,6 +332,7 @@ export function OrderFlow() {
             sessionStorage.setItem("elue-gift-note", JSON.stringify({ orderNumber: data.orderNumber, note: data.giftNote }));
           } catch {}
         }
+        track("order", { data: data.orderNumber, value: charged });
         // Paying now: the order is kept until Qi confirms it; the cart is cleared on return.
         window.location.href = data.payUrl;
         return;
@@ -316,6 +347,7 @@ export function OrderFlow() {
           transfer: !onlineOk && payTransfer ? charged : null,
         });
         pixelPurchase(tracked, charged, data.orderNumber);
+        track("order", { data: data.orderNumber, value: charged });
         setStep("sent");
         cart.clear();
         if (cart.couponCode) cart.setCouponCode("");
@@ -576,15 +608,11 @@ export function OrderFlow() {
             onRemove={() => cart.setCouponCode("-")}
           />
         )}
-        <p className="order-pay">{collectStatement(total, false, freeDelivery ? "gift" : "driver")}</p>
-        {!freeDelivery && <FreeDeliveryProgress jars={jarCount} />}
-        <p className="order-pay">{site.paymentNote}</p>
-        <p className="order-pay">{site.courierNote}</p>
-        <p className="order-pay">التوصيل لكل محافظات العراق.</p>
         <p className="order-pay">
-          اطلبوا قبل الساعة {site.deliveryCutoff} ويصلكم غداً. التوصيل داخل بغداد {site.baghdadWindow.short}.
+          تدفعون عند الاستلام <strong>{formatIQD(total + (freeDelivery ? 0 : site.deliveryFee))}</strong>
+          {freeDelivery ? " · التوصيل مجاني" : ` · مع التوصيل ${formatIQD(site.deliveryFee)}`}
         </p>
-        <p className="order-pay order-pay--cold">{site.coldNote.text}</p>
+        {!freeDelivery && <FreeDeliveryProgress jars={jarCount} />}
       </div>
 
       <div className="order-form">
@@ -764,6 +792,11 @@ export function OrderFlow() {
                   <a href={`/account?order=${encodeURIComponent(openOrder)}`}>عرض الطلب</a>
                 </p>
               </div>
+            )}
+            {careConflicts.length > 0 && (
+              <p className={careConflicts.some((c) => c.strong) ? "care-alert" : "care-alert care-alert--soft"} role="alert">
+                ⚠️ {careConflicts.map((c) => `${c.nameAr}: ${c.text}`).join(" · ")}
+              </p>
             )}
             {soldOutLines.length > 0 && (
               <p className="field-note" role="alert">

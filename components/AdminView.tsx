@@ -31,7 +31,7 @@ import { activeFacets, clearFacet, EMPTY_FILTERS, facetChoices, loadFilters, pas
 import { orderTime } from "@/lib/order-time";
 import { isWholesale } from "@/lib/wholesale";
 import { OrderRow, REVIEW_STATE_LABELS, baghdadDay, reviewState, shortTime, type ReviewState } from "./AdminOrderRow";
-import { buildCustomers, CustomerDetail, CustomerList, CustomersSummary } from "./AdminCustomers";
+import { buildCustomers, CustomerDetail, CustomerList, CustomersSummary, useCustomerInfo, withInfoCustomers } from "./AdminCustomers";
 import { jarsLabel } from "./AddToCart";
 import { DeliveryTracking, OrderItemsList, StatusTrack } from "./OrderBits";
 import { formatPoints, pointsFor } from "@/lib/loyalty";
@@ -349,7 +349,10 @@ export function AdminView() {
     };
   }, [orders, today]);
 
-  const customers = useMemo(() => buildCustomers(orders ?? []), [orders]);
+  // Customers: from the orders, plus what the customers function knows (tags, care, activity,
+  // and those who signed in without ordering). Loaded when the customers screens are open.
+  const custInfo = useCustomerInfo(view === "customers" || Boolean(selected?.startsWith("c:")));
+  const customers = useMemo(() => withInfoCustomers(buildCustomers(orders ?? []), custInfo.list), [orders, custInfo.list]);
 
   const provinces = useMemo(
     () => [...new Set((orders ?? []).map((o) => o.province).filter((p): p is string => Boolean(p)))].sort((a, b) => a.localeCompare(b, "ar")),
@@ -495,6 +498,8 @@ export function AdminView() {
         {customer ? (
           <CustomerDetail
             customer={customer}
+            info={custInfo.byPhone.get(customer.phone)}
+            onInfoChanged={() => void custInfo.reload()}
             onOpenOrder={openOrder}
             onNewOrder={() => openOrder(`new:${customer.phone}`)}
           />
@@ -705,7 +710,8 @@ export function AdminView() {
 
       <CustomersSummary customers={customers} />
       {orders === null && !failed && <p className="panel-loading">جارٍ تحميل العملاء…</p>}
-      <CustomerList customers={customers} onOpen={(phone) => openOrder(`c:${phone}`)} />
+      {custInfo.failed && <p className="field-note">تعذّر تحميل التاغات والنشاط. اسحبوا للتحديث.</p>}
+      <CustomerList customers={customers} info={custInfo.byPhone} onOpen={(phone) => openOrder(`c:${phone}`)} />
       {drawer}
     </div>
   );
@@ -1122,6 +1128,13 @@ function OrderDetail({
         )}
         {o.note && <p className="order-card__note">ملاحظة: {o.note}</p>}
       </section>
+
+      {(o.careAlert || o.care) && (
+        <section className="order-detail__block customer-care customer-care--on" role="alert">
+          {o.careAlert && <p><strong>🚫 انتبهوا: {o.careAlert}. كلّموا العميل قبل التجهيز.</strong></p>}
+          {o.care && <p>⚠️ حساسية/صحة العميل: {o.care}</p>}
+        </section>
+      )}
 
       <section className="order-detail__block">
         <h2>الطلب</h2>

@@ -4,8 +4,22 @@ import { useEffect, useRef, useState } from "react";
 import { dataClient } from "@/lib/data";
 import { parseJsonResult } from "@/lib/json-result";
 import { normalizeCode } from "@/lib/coupons";
-import { formatIQD, minusIQD } from "@/lib/site";
+import Link from "next/link";
+import { formatIQD, minusIQD, site } from "@/lib/site";
 import type { GiftQuote } from "@/lib/gifts";
+import { Countdown, useAppGift } from "./AppGiftProvider";
+
+// How long the app gift has left (in the installed app, while it runs).
+function AppGiftLeft() {
+  const { running, clock } = useAppGift();
+  if (!running || !clock) return null;
+  return (
+    <>
+      {" · "}
+      <Countdown until={clock.endsAt} />
+    </>
+  );
+}
 
 // The server's price for a cart (query «quote»): coupon, credit, delivery. The checkout
 // shows exactly what placeOrder will charge.
@@ -40,11 +54,12 @@ export function useQuote(o: {
   signedIn: boolean;
   phone?: string; // the team pricing an order for this customer
   rewardId?: string;
+  appDevice?: string | null; // installed app with notifications on (lib/app-push appDeviceNow)
   enabled?: boolean;
 }): { quote: Quote | null; loading: boolean } {
   const [quote, setQuote] = useState<Quote | null>(null);
   const [loading, setLoading] = useState(false);
-  const key = JSON.stringify([o.items, o.couponCode, o.refCode, o.signedIn, o.phone, o.rewardId]);
+  const key = JSON.stringify([o.items, o.couponCode, o.refCode, o.signedIn, o.phone, o.rewardId, o.appDevice]);
   const seq = useRef(0);
   useEffect(() => {
     if (o.enabled === false || !o.items.length) {
@@ -62,6 +77,7 @@ export function useQuote(o: {
             ref: o.refCode || undefined,
             phone: o.phone || undefined,
             rewardId: o.rewardId || undefined,
+            appDevice: o.appDevice || undefined,
           },
           { authMode: o.signedIn ? "userPool" : "apiKey" },
         )
@@ -112,14 +128,31 @@ export function CouponBox({
       <div className={c && !c.ok ? "coupon-box is-bad" : "coupon-box is-on"}>
         <div className="coupon-box__chip">
           <span>
-            <strong dir="ltr">{code}</strong>
+            {code === site.appGift.code ? (
+              <strong>
+                هدية التطبيق
+                <AppGiftLeft />
+              </strong>
+            ) : (
+              <strong dir="ltr">{code}</strong>
+            )}
             {c?.ok ? ` · ${c.label}` : loading ? " · نتحقق…" : ""}
           </span>
           <button type="button" className="link-button" onClick={onRemove} aria-label="إزالة الكود">
             إزالة
           </button>
         </div>
-        {c && !c.ok && c.error && <p className="field-error">{c.error}</p>}
+        {c && !c.ok && c.error && (
+          <p className="field-error">
+            {c.error}
+            {c.code === site.appGift.code && /elue-iq\.com\/app/.test(c.error) && (
+              <>
+                {" "}
+                <Link href="/app">شلون؟</Link>
+              </>
+            )}
+          </p>
+        )}
         {c?.hint && <p className="coupon-box__hint">{c.hint}</p>}
       </div>
     );

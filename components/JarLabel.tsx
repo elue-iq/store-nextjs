@@ -15,6 +15,8 @@ export function JarLabel({
   size?: "card" | "large";
   preload?: boolean;
 }) {
+  // The chocolate line has no jar and no truffle claims: a plain tile with its name and calories.
+  if (product.line === "chocolate" && !product.image) return <ChocTile product={product} size={size} />;
   const band = (
     <div className="jar-label__band" dir="ltr">
       <span className="jar-label__kcal">
@@ -54,6 +56,20 @@ export function JarLabel({
         </div>
       </div>
       {band}
+    </div>
+  );
+}
+
+function ChocTile({ product, size }: { product: Product; size: "card" | "large" }) {
+  return (
+    <div className={`choc-tile choc-tile--${size}`} style={{ "--band": product.band } as React.CSSProperties}>
+      <span className="choc-tile__brand" dir="ltr">
+        ÉLUE
+      </span>
+      <span className="choc-tile__name">{product.nameAr}</span>
+      <span className="choc-tile__kcal" dir="ltr">
+        <strong>{product.kcalPer10g}</strong> kcal / 10 g
+      </span>
     </div>
   );
 }

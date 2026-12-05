@@ -6915,3 +6915,663 @@ button:not(:disabled):active,
   color: var(--terracotta);
   font-size: 0.9rem;
 }
+
+
+/* ---- The customer app: first-open sheet (AppWelcome) and the install page (/app) ---- */
+.app-welcome {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(59, 42, 35, 0.38);
+  animation: app-welcome-fade 0.2s ease-out;
+}
+
+.app-welcome__sheet {
+  width: min(100%, 480px);
+  padding: 1.6rem 1.4rem calc(1.4rem + env(safe-area-inset-bottom));
+  border-radius: 22px 22px 0 0;
+  background: var(--paper);
+  box-shadow: 0 -10px 40px rgba(59, 42, 35, 0.18);
+  text-align: center;
+  animation: app-welcome-up 0.28s ease-out;
+  position: relative;
+}
+
+/* Close (instead of a «not now» button): small, in the corner. */
+.app-welcome__close {
+  position: absolute;
+  top: 0.7rem;
+  inset-inline-end: 0.7rem;
+  width: 2rem;
+  height: 2rem;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.app-welcome__sheet h2 {
+  padding-inline: 1.6rem;
+}
+
+.app-welcome__sheet h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.3rem;
+  color: var(--cocoa);
+}
+
+.app-welcome__sheet p {
+  margin: 0 0 1.1rem;
+  color: var(--muted);
+}
+
+.app-welcome__actions {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.app-welcome__code {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.7rem;
+  margin: 0 auto 1.2rem;
+  padding: 0.55rem 1.3rem;
+  border: 1.5px dashed var(--terracotta);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--terracotta);
+  font: 700 1.25rem/1.2 var(--font-ar);
+  letter-spacing: 0.12em;
+  cursor: pointer;
+}
+
+.app-welcome__code small {
+  font-size: 0.78rem;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.app-welcome__note {
+  color: var(--error) !important;
+  font-size: 0.92rem;
+}
+
+@keyframes app-welcome-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes app-welcome-up {
+  from {
+    transform: translateY(40px);
+    opacity: 0;
+  }
+}
+
+.app-install {
+  max-width: 520px;
+  margin: 0 auto;
+  padding: 2rem var(--gutter) 3.5rem;
+}
+
+.app-install__head {
+  text-align: center;
+  margin-bottom: 1.6rem;
+}
+
+.app-install__logo {
+  display: block;
+  margin: 0 auto 1rem;
+  border-radius: 22px;
+  box-shadow: 0 8px 24px rgba(91, 58, 46, 0.2);
+}
+
+.app-install__head h1 {
+  margin: 0 0 0.4rem;
+  font-size: clamp(1.5rem, 5vw, 1.9rem);
+  color: var(--cocoa);
+}
+
+.app-install__head p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.app-install__card {
+  padding: 1.4rem 1.3rem;
+  border: 1px solid rgba(59, 42, 35, 0.12);
+  border-radius: var(--radius-label);
+  background: var(--paper);
+  display: grid;
+  gap: 0.9rem;
+}
+
+.app-install__card h2 {
+  margin: 0;
+  font-size: 1.15rem;
+  color: var(--cocoa);
+}
+
+.app-install__card p {
+  margin: 0;
+}
+
+.app-install__steps {
+  margin: 0;
+  padding-inline-start: 1.3rem;
+  display: grid;
+  gap: 0.7rem;
+}
+
+.app-install__steps li::marker {
+  color: var(--terracotta);
+  font-weight: 700;
+}
+
+.app-install__icon {
+  display: inline-block;
+  width: 1.25em;
+  height: 1.25em;
+  vertical-align: -0.25em;
+  color: var(--terracotta);
+}
+
+.app-install__after {
+  padding-top: 0.8rem;
+  border-top: 1px solid rgba(59, 42, 35, 0.1);
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.app-install__url {
+  font-weight: 700;
+  font-size: 1.2rem;
+  text-align: center;
+  color: var(--terracotta);
+}
+
+.app-offer {
+  position: relative;
+  background: var(--terracotta);
+  color: var(--cream);
+}
+
+.app-offer__link {
+  display: block;
+  max-width: var(--max);
+  margin: 0 auto;
+  padding: 0.5rem calc(var(--gutter) + 2rem);
+  text-align: center;
+  font-size: 0.92rem;
+  font-weight: 600;
+  line-height: 1.6;
+  color: inherit;
+  text-decoration: none;
+}
+
+.app-offer__close {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0.4rem;
+  width: 2.4rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 1.3rem;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0.8;
+}
+
+body:has(.admin-app) .app-offer {
+  display: none;
+}
+
+/* ---- Top info bar (ColdBanner): side by side on wide screens, one at a time on phones ---- */
+.top-info {
+  background: var(--terracotta);
+  color: var(--paper);
+}
+
+.top-info__list {
+  position: relative;
+  max-width: var(--max);
+  margin: 0 auto;
+  padding: 0 var(--gutter);
+  list-style: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 2.3rem;
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.top-info a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.top-info__one {
+  display: none;
+  margin: 0;
+  padding: 0.55rem var(--gutter);
+  text-align: center;
+  font-size: 0.86rem;
+  font-weight: 600;
+  line-height: 1.3;
+  animation: top-info-in 0.4s ease-out;
+}
+
+@keyframes top-info-in {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+}
+
+@media (max-width: 720px) {
+  .top-info__list {
+    display: none;
+  }
+  .top-info__one {
+    display: block;
+  }
+}
+
+body:has(.admin-app) .top-info {
+  display: none;
+}
+
+.app-offer-debug {
+  position: fixed;
+  top: 0.5rem;
+  left: 0.5rem;
+  right: 0.5rem;
+  z-index: 99;
+  margin: 0;
+  padding: 0.6rem 0.8rem;
+  border-radius: 10px;
+  background: rgba(20, 14, 12, 0.88);
+  color: #f5efe6;
+  font: 12px/1.45 ui-monospace, Menlo, monospace;
+  white-space: pre-wrap;
+  word-break: break-all;
+  text-align: left;
+}
+
+/* iPhone inside Instagram: real screenshots of Instagram's screens, a ring on the spot to tap. */
+.app-shot {
+  display: grid;
+  gap: 1.3rem;
+}
+
+.app-shot__step {
+  position: relative;
+  padding: 0.75rem;
+  border-radius: var(--radius-label);
+  background: var(--paper);
+  border: 1px solid rgba(59, 42, 35, 0.1);
+}
+
+.app-shot__num {
+  position: absolute;
+  z-index: 1;
+  top: -0.75rem;
+  inset-inline-start: 0.8rem;
+  display: grid;
+  place-items: center;
+  width: 1.7rem;
+  height: 1.7rem;
+  border-radius: 50%;
+  background: var(--terracotta);
+  color: var(--paper);
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.app-shot__pic {
+  position: relative;
+}
+
+.app-shot__pic img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 12px;
+  border: 1px solid rgba(59, 42, 35, 0.08);
+}
+
+.app-shot__pic--menu {
+  max-width: 15rem;
+  margin-inline: auto;
+}
+
+.app-shot__pic--menu img {
+  border: 0;
+  border-radius: 0;
+  filter: drop-shadow(0 4px 14px rgba(59, 42, 35, 0.16));
+}
+
+.app-shot__tap {
+  position: absolute;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border: 3px solid var(--terracotta);
+  border-radius: 50%;
+  pointer-events: none;
+  animation: app-shot-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes app-shot-pulse {
+  50% {
+    box-shadow: 0 0 0 6px rgba(164, 90, 68, 0.3);
+  }
+}
+
+.app-welcome__later {
+  justify-self: center;
+  padding: 0.3rem 1rem;
+  color: var(--muted);
+}
+
+/* ---- Care (allergies, diabetes): lib/care.ts ---------------------------------------- */
+.care-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  margin: 0.9rem 0 0.4rem;
+}
+
+.care-chip {
+  padding: 0.5rem 0.95rem;
+  border-radius: var(--radius-control);
+  border: 1px solid rgba(59, 42, 35, 0.22);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+.care-chip--on {
+  border-color: var(--terracotta);
+  background: var(--terracotta);
+  color: var(--paper);
+}
+
+.care-settings {
+  margin-top: 1.5rem;
+}
+
+.care-settings .care-chips {
+  justify-content: flex-start;
+}
+
+.care-note {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0.6rem 0;
+}
+
+.care-note p {
+  margin: 0;
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
+
+.care-note__warn {
+  justify-self: start;
+  padding: 0.3rem 0.75rem;
+  border-radius: var(--radius-control);
+  background: rgba(143, 47, 31, 0.1);
+  color: var(--error);
+  font-weight: 700;
+}
+
+.care-note__soft {
+  justify-self: start;
+  padding: 0.3rem 0.75rem;
+  border-radius: var(--radius-control);
+  background: var(--sand);
+  color: var(--cocoa);
+}
+
+.care-note__carbs {
+  color: var(--muted);
+}
+
+.care-note--compact {
+  margin: 0 0 0.5rem;
+}
+
+.care-note--compact p {
+  font-size: 0.82rem;
+  padding: 0.2rem 0.6rem;
+}
+
+.care-alert {
+  margin: 0 0 0.8rem;
+  padding: 0.7rem 0.9rem;
+  border-radius: var(--radius-panel);
+  background: rgba(143, 47, 31, 0.1);
+  color: var(--error);
+  font-weight: 700;
+  line-height: 1.6;
+}
+
+.care-alert--soft {
+  background: var(--sand);
+  color: var(--cocoa);
+  font-weight: 600;
+}
+
+/* ---- Admin: customer tags, care, activity, group notifications ---------------------- */
+.tag-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-top: 0.35rem;
+}
+
+.tag-chip {
+  display: inline-block;
+  padding: 0.12rem 0.55rem;
+  border-radius: var(--radius-control);
+  background: var(--sand);
+  color: var(--cocoa);
+  font-size: 0.78rem;
+  line-height: 1.6;
+  border: 0;
+  font-family: inherit;
+}
+
+.tag-chip--care {
+  background: rgba(143, 47, 31, 0.12);
+  color: var(--error);
+  font-weight: 700;
+}
+
+.tag-chip--team {
+  background: var(--sage);
+  color: var(--sage-deep);
+  font-weight: 600;
+}
+
+button.tag-chip {
+  cursor: pointer;
+  font-size: 0.85rem;
+  padding: 0.25rem 0.7rem;
+}
+
+.tag-chips--team {
+  margin-top: 0.6rem;
+}
+
+.tag-add {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0.6rem 0;
+}
+
+.tag-add input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.45rem 0.7rem;
+  border: 1px solid rgba(59, 42, 35, 0.2);
+  border-radius: var(--radius-panel);
+  font: inherit;
+  background: var(--paper);
+}
+
+.customer-care p {
+  margin: 0.2rem 0;
+}
+
+.customer-care--on {
+  border-inline-start: 4px solid var(--error);
+  background: rgba(143, 47, 31, 0.06);
+  color: var(--error);
+}
+
+.activity {
+  list-style: none;
+  margin: 0.8rem 0 0.4rem;
+  padding: 0;
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.88rem;
+}
+
+.activity li {
+  display: grid;
+  grid-template-columns: 7.5rem 1fr;
+  gap: 0.6rem;
+  padding-bottom: 0.35rem;
+  border-bottom: 1px solid rgba(59, 42, 35, 0.07);
+}
+
+.activity li > span:first-child {
+  color: var(--muted);
+  font-size: 0.8rem;
+  text-align: end;
+}
+
+.push-composer__open {
+  margin: 0 0 0.8rem;
+}
+
+.push-composer .field {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0.6rem 0;
+}
+
+.push-composer input,
+.push-composer textarea,
+.push-composer select {
+  padding: 0.5rem 0.7rem;
+  border: 1px solid rgba(59, 42, 35, 0.2);
+  border-radius: var(--radius-panel);
+  font: inherit;
+  background: var(--paper);
+}
+
+/* ---- App gift clock (components/AppGiftProvider.tsx) ---------------------------------- */
+.countdown {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  unicode-bidi: isolate;
+}
+
+.app-welcome__clock {
+  margin: 0.2rem 0 0;
+  color: var(--terracotta);
+  font-weight: 600;
+}
+
+.app-offer__when {
+  margin: -0.2rem 0 0.9rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+/* ---- The chocolate line: a plain tile instead of the jar label ------------------------ */
+.choc-tile {
+  position: relative;
+  aspect-ratio: 1;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 0.5rem;
+  padding: 1rem;
+  border-radius: var(--radius-panel);
+  background: linear-gradient(160deg, var(--band), color-mix(in srgb, var(--band) 70%, #000));
+  color: var(--paper);
+  text-align: center;
+}
+
+.choc-tile__brand {
+  font-family: var(--font-display, inherit);
+  letter-spacing: 0.18em;
+  font-size: 0.85rem;
+  opacity: 0.8;
+}
+
+.choc-tile__name {
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.choc-tile__kcal {
+  font-size: 0.8rem;
+  opacity: 0.85;
+}
+
+.choc-tile--large .choc-tile__name {
+  font-size: 1.6rem;
+}
+
+.choc-tile--large .choc-tile__brand {
+  font-size: 1.1rem;
+}
+
+.choc-kcal {
+  border-collapse: collapse;
+  margin: 0.4rem 0;
+}
+
+.choc-kcal th,
+.choc-kcal td {
+  padding: 0.35rem 0.9rem;
+  border-bottom: 1px solid rgba(59, 42, 35, 0.1);
+  text-align: start;
+}
+
+.others__item .choc-tile {
+  width: 100%;
+  min-width: 0;
+  padding: 0.5rem;
+  gap: 0.25rem;
+}
+
+.others__item .choc-tile__name {
+  font-size: 0.8rem;
+}
+
+.others__item .choc-tile__brand,
+.others__item .choc-tile__kcal {
+  font-size: 0.65rem;
+}

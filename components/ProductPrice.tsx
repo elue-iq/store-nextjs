@@ -11,6 +11,8 @@ export function ProductPrice({ slug, suffix, className }: { slug: string; suffix
   const stock = useStock();
   const p = getProduct(slug);
   if (!p) return null;
+  // Not on sale yet: no price.
+  if (p.comingSoon) return <p className={className}>قريباً</p>;
   const off = stock.discountOf(slug);
   if (!off) {
     return (

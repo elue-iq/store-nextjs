@@ -99,6 +99,7 @@ export function AdminPrep({ orders, onOpenOrder }: { orders: Order[] | null; onO
                     <strong dir="ltr">{o.orderNumber}</strong> · {o.name}
                     {filter === "ALL" && <em className={`prep__chip is-${o.status.toLowerCase()}`}>{STATUS_LABELS[o.status]}</em>}
                   </span>
+                  {(o.careAlert || o.care) && <small className="prep__warn">{o.careAlert ? `🚫 ${o.careAlert}` : `⚠️ ${o.care}`}</small>}
                   <small>
                     {(o.items ?? [])
                       .filter((i): i is NonNullable<typeof i> => Boolean(i))

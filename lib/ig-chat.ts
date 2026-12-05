@@ -45,7 +45,8 @@ export const isStart = (text: string) => START.test(norm(text.trim()));
 // The flavors offered in the chat: every flavor the shop shows (hidden ones are skipped).
 // `cat` = the team's product settings (lib/product-settings.ts); without it, every flavor at the site price.
 let cat: Catalog | undefined;
-const offered = () => products.filter((p) => !cat || cat.listed(p.slug));
+// Not yet on sale (comingSoon, e.g. the chocolate line) is never offered.
+const offered = () => products.filter((p) => !p.comingSoon && (!cat || cat.listed(p.slug)));
 const label = (i: number) => offered()[i]?.nameAr ?? "";
 const askQty = (i: number): Reply => ({
   text: `كم علبة تريدون من ${label(i)}؟ اضغطوا رقم أو اكتبوه.`,

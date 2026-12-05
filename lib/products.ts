@@ -8,10 +8,32 @@
 // A mixed jar (`mixOf`) has no label of its own: its calories are the range of the flavors
 // inside it, read from their labels (kcalText), and its page shows each flavor's allergens.
 
-export type ProductSlug = "dark-chocolate" | "carrot" | "hazelnut" | "peanut-butter" | "mix";
+import type { Allergen } from "./care";
+
+export type ProductSlug =
+  | "dark-chocolate"
+  | "carrot"
+  | "hazelnut"
+  | "peanut-butter"
+  | "mix"
+  // The chocolate line (5 Dec 2026): plain chocolate recipes, not the truffles.
+  | "choc-dark"
+  | "choc-dark-hazelnut"
+  | "choc-dark-raisin-cardamom"
+  | "choc-milk-mango-almond"
+  | "choc-milk-sweet-sour";
+
+// A product line: the truffles (the jars) or the chocolate line.
+export type ProductLine = "truffle" | "chocolate";
 
 export type Product = {
   slug: ProductSlug;
+  line?: ProductLine; // not set = truffle
+  // Shown with «قريباً» and can't be ordered yet (no price, photos or label yet).
+  comingSoon?: boolean;
+  // The chocolate line: calories per 10 g and per 100 g (from the recipe; no per-piece label).
+  kcalPer10g?: number;
+  kcalPer100g?: number;
   nameEn: string;
   nameAr: string;
   kcalPerPiece: number | null; // null for a mixed jar: see kcalText
@@ -28,6 +50,9 @@ export type Product = {
   // Main ingredients of this flavor, shown on the product page and in the
   // ingredients section. Names only, no quantities.
   ingredients: string[];
+  // What the approved label says it contains («Contains»), for the care warnings (lib/care.ts).
+  // A mixed jar: [] (its flavors' own lists are used).
+  allergens: Allergen[];
   image: string | null;
   // The printed nutrition label (same numbers as the jar's label), shown on the product page.
   // null for a mixed jar (each flavor inside has its own).
@@ -74,6 +99,7 @@ export const products: Product[] = [
     points: [],
     // CONFIRM: taken from the peanut butter description (Belgian chocolate, Dutch cocoa).
     ingredients: ["خضار", "شوكولاتة بلجيكية داكنة", "كاكاو هولندي خام", "بدائل سكر إسبانية المنشأ"],
+    allergens: ["soy"],
     image: "/products/dark-chocolate.jpg",
     nutrition: {
       image: "/products/nutrition/dark-chocolate.png",
@@ -109,6 +135,7 @@ export const products: Product[] = [
     points: [],
     // CONFIRM: white chocolate comes from the old store description; confirm the rest.
     ingredients: ["خضار", "جزر", "شوكولاتة بيضاء", "بدائل سكر إسبانية المنشأ"],
+    allergens: ["milk", "soy", "treenuts", "coconut"],
     image: "/products/carrot.jpg",
     nutrition: {
       image: "/products/nutrition/carrot.png",
@@ -144,6 +171,7 @@ export const products: Product[] = [
     points: [],
     // CONFIRM: based on the peanut butter description with hazelnut in place of peanut.
     ingredients: ["خضار", "شوكولاتة بلجيكية داكنة", "بندق", "كاكاو هولندي خام", "بدائل سكر إسبانية المنشأ"],
+    allergens: ["soy", "treenuts"],
     image: "/products/hazelnut.jpg",
     nutrition: {
       image: "/products/nutrition/hazelnut.png",
@@ -181,6 +209,7 @@ export const products: Product[] = [
       "بدائل سكر إسبانية المنشأ",
     ],
     ingredients: ["خضار", "شوكولاتة بلجيكية داكنة", "فول سوداني مملّح", "كاكاو هولندي خام", "بدائل سكر إسبانية المنشأ"],
+    allergens: ["soy", "peanuts"],
     image: "/products/peanut-butter.jpg",
     nutrition: {
       image: "/products/nutrition/peanut-butter.png",
@@ -215,9 +244,108 @@ export const products: Product[] = [
     taste: "تشكيلة من نكهاتنا الأربع في علبة واحدة",
     points: [],
     ingredients: ["شوكولاتة داكنة", "جزر", "شوكولاتة داكنة بالبندق", "شوكولاتة داكنة بالفول السوداني"],
+    allergens: [],
     image: null,
     nutrition: null,
     mixOf: ["dark-chocolate", "carrot", "hazelnut", "peanut-butter"],
+  },
+  // ---- The chocolate line --------------------------------------------------------------
+  // Calories from the recipes (Sadeq, 5 Dec 2026): chocolate per the calorie table (dark 560,
+  // milk 570 kcal per 100 g), milk recipes with the same 200 g of chocolate, mango dried, sour
+  // dried grapes counted like raisins (~300 per 100 g); salt and vanilla ~0. Ordinary chocolate
+  // calories: NOT the truffles' lower-calorie promise. The figures change with the chocolate's
+  // brand and cocoa %: recalculate from its label when we have it.
+  // CONFIRM before selling: price, size/format, photos, full ingredients, the chocolate's label
+  // (soy? milk in the dark?), whether these count toward free delivery (3 jars).
+  {
+    slug: "choc-dark",
+    line: "chocolate",
+    comingSoon: true,
+    nameEn: "Chocolate · Dark",
+    nameAr: "دارك شوكولات",
+    kcalPerPiece: null,
+    kcalPer10g: 56,
+    kcalPer100g: 560,
+    price: 0,
+    band: "#2E2926",
+    taste: "شوكولاتة داكنة سادة",
+    points: [],
+    ingredients: ["شوكولاتة داكنة"],
+    allergens: [],
+    image: null,
+    nutrition: null,
+  },
+  {
+    slug: "choc-dark-hazelnut",
+    line: "chocolate",
+    comingSoon: true,
+    nameEn: "Chocolate · Dark Hazelnut",
+    nameAr: "دارك شوكولات بالبندق",
+    kcalPerPiece: null,
+    kcalPer10g: 58,
+    kcalPer100g: 576,
+    price: 0,
+    band: "#5A3E2B",
+    taste: "شوكولاتة داكنة مع البندق",
+    points: [],
+    ingredients: ["شوكولاتة داكنة", "بندق"],
+    allergens: ["treenuts"],
+    image: null,
+    nutrition: null,
+  },
+  {
+    slug: "choc-dark-raisin-cardamom",
+    line: "chocolate",
+    comingSoon: true,
+    nameEn: "Chocolate · Dark Raisin & Cardamom",
+    nameAr: "دارك شوكولات بالزبيب والهيل",
+    kcalPerPiece: null,
+    kcalPer10g: 50,
+    kcalPer100g: 500,
+    price: 0,
+    band: "#4A2E2A",
+    taste: "شوكولاتة داكنة مع الزبيب والهيل",
+    points: [],
+    ingredients: ["شوكولاتة داكنة", "زبيب", "هيل"],
+    allergens: [],
+    image: null,
+    nutrition: null,
+  },
+  {
+    slug: "choc-milk-mango-almond",
+    line: "chocolate",
+    comingSoon: true,
+    nameEn: "Chocolate · Milk Mango & Almond",
+    nameAr: "ملك شوكولات بالمانجا واللوز",
+    kcalPerPiece: null,
+    kcalPer10g: 54,
+    kcalPer100g: 537,
+    price: 0,
+    band: "#8A5A2B",
+    taste: "شوكولاتة بالحليب مع المانجا المجففة واللوز",
+    points: [],
+    ingredients: ["شوكولاتة بالحليب", "مانجا مجففة", "لوز"],
+    allergens: ["milk", "treenuts"],
+    image: null,
+    nutrition: null,
+  },
+  {
+    slug: "choc-milk-sweet-sour",
+    line: "chocolate",
+    comingSoon: true,
+    nameEn: "Chocolate · Milk Sweet & Sour",
+    nameAr: "ملك شوكولات حامض حلو",
+    kcalPerPiece: null,
+    kcalPer10g: 53,
+    kcalPer100g: 535,
+    price: 0,
+    band: "#7A4B35",
+    taste: "شوكولاتة بالحليب مع الزبيب والعنب المجفف الحامض",
+    points: [],
+    ingredients: ["شوكولاتة بالحليب", "زبيب", "عنب مجفف حامض"],
+    allergens: ["milk"],
+    image: null,
+    nutrition: null,
   },
 ];
 
@@ -245,8 +373,15 @@ export const isMix = (p: Product) => mixParts(p).length > 0;
 
 // Calories per piece as shown: «38» for a flavor, «28–45» for a mixed jar (lowest to highest
 // of the flavors inside, from their labels). Never a made-up average.
+export const lineOf = (p: Product): ProductLine => p.line ?? "truffle";
+export const truffles = products.filter((p) => lineOf(p) === "truffle");
+export const chocolates = products.filter((p) => lineOf(p) === "chocolate");
+// Products the same line as this one (the «others» on a product page).
+export const sameLine = (p: Product) => products.filter((x) => x.slug !== p.slug && lineOf(x) === lineOf(p));
+
 export function kcalText(p: Product): string {
   if (p.kcalPerPiece != null) return String(p.kcalPerPiece);
+  if (p.kcalPer10g != null) return String(p.kcalPer10g);
   const ks = mixParts(p)
     .map((x) => x.kcalPerPiece)
     .filter((k): k is number => k != null);
@@ -257,5 +392,5 @@ export function kcalText(p: Product): string {
 }
 
 // The words after the number: a flavor's is an average; a mixed jar's depends on the piece.
-export const kcalUnitEn = (p: Product) => (isMix(p) ? "per piece, by flavor" : "average piece");
-export const kcalUnitAr = (p: Product) => (isMix(p) ? "سعرات القطعة حسب النكهة" : "متوسط سعرات القطعة");
+export const kcalUnitEn = (p: Product) => (p.kcalPer10g != null ? "per 10 g" : isMix(p) ? "per piece, by flavor" : "average piece");
+export const kcalUnitAr = (p: Product) => (p.kcalPer10g != null ? "سعرة لكل 10 غ" : isMix(p) ? "سعرات القطعة حسب النكهة" : "متوسط سعرات القطعة");

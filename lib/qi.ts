@@ -161,6 +161,54 @@ export async function createPayment(
   return r;
 }
 
+export function cancelPayment(cfg: QiConfig, paymentId: string): Promise<QiResult<QiPayment>> {
+  return qiCall<QiPayment>(cfg, `/payment/${encodeURIComponent(paymentId)}/cancel`, {
+    method: "POST",
+    body: JSON.stringify({ requestId: randomUUID() }),
+  });
+}
+
+// Test only: does Qi accept these two addresses for this terminal? Required fields only; an accepted
+// test payment (1,000 IQD, never shown to anyone) is cancelled at once.
+export async function qiUrlTest(cfg: QiConfig, finishUrl: string, notificationUrl: string): Promise<string> {
+  const r = await qiCall<QiPayment>(cfg, "/payment", {
+    method: "POST",
+    body: JSON.stringify({ requestId: randomUUID(), amount: 1000, currency: "IQD", finishPaymentUrl: finishUrl, notificationUrl }),
+  });
+  if (!r.ok) return r.error.slice(0, 160);
+  const c = r.data.paymentId ? await cancelPayment(cfg, r.data.paymentId) : null;
+  return `ACCEPTED (test payment ${c?.ok ? "cancelled" : "not cancelled: " + (c && !c.ok ? c.error.slice(0, 80) : "no id")})`;
+}
+
+// Test only: the Create Payment request exactly as Qi's docs show it, with Qi's raw answer.
+// Not cancelled: an accepted payment's formUrl can be paid for a real end-to-end test.
+export async function qiRawCreate(cfg: QiConfig, finishUrl: string, notificationUrl: string, amount = 1000) {
+  const request = {
+    requestId: randomUUID(),
+    amount,
+    locale: "en_US",
+    currency: "IQD",
+    finishPaymentUrl: finishUrl,
+    notificationUrl,
+  };
+  try {
+    const res = await fetch(`${cfg.host}/api/v1/payment`, {
+      method: "POST",
+      headers: {
+        "X-Terminal-Id": cfg.terminalId,
+        Authorization: `Basic ${Buffer.from(`${cfg.username}:${cfg.password}`).toString("base64")}`,
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify(request),
+      signal: AbortSignal.timeout(15_000),
+    });
+    return { request: { url: `${cfg.host}/api/v1/payment`, terminal: cfg.terminalId, body: request }, status: res.status, body: (await res.text()).slice(0, 1500) };
+  } catch (e) {
+    return { request, error: String(e).slice(0, 200) };
+  }
+}
+
 export function getPaymentStatus(cfg: QiConfig, paymentId: string): Promise<QiResult<QiPayment>> {
   return qiCall<QiPayment>(cfg, `/payment/${encodeURIComponent(paymentId)}/status`, { method: "GET" });
 }
