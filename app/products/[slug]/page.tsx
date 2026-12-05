@@ -4,7 +4,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getProduct, kcalText, kcalUnitAr, kcalUnitEn, lineOf, mixParts, products, sameLine, sharedPoints } from "@/lib/products";
-import { ALLERGEN_WORD, MAY_CONTAIN_TRACES } from "@/lib/care";
 import { formatIQD, siteUrl } from "@/lib/site";
 import { JarLabel } from "@/components/JarLabel";
 import { ProductBuyBox } from "@/components/AddToCart";
@@ -52,8 +51,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 function ChocolatePage({ slug }: { slug: string }) {
   const product = getProduct(slug)!;
   const others = sameLine(product);
-  const contains = product.allergens.map((a) => ALLERGEN_WORD[a]);
-  const traces = MAY_CONTAIN_TRACES.filter((a) => !product.allergens.includes(a)).map((a) => ALLERGEN_WORD[a]);
+  const l = product.chocLabel;
   return (
     <>
       <section className="product">
@@ -77,33 +75,32 @@ function ChocolatePage({ slug }: { slug: string }) {
           <CareNote slug={product.slug} />
           <ProductBuyBox slug={product.slug} />
 
-          <h2 className="product__subhead">المكونات</h2>
-          <p>{product.ingredients.join("، ")}</p>
-          {(contains.length > 0 || traces.length > 0) && (
-            <p className="product__allergy">
-              {contains.length > 0 && (
-                <>
-                  <strong>يحتوي على:</strong> {contains.join("، ")}.{" "}
-                </>
-              )}
-              {traces.length > 0 && <>قد يحتوي آثار {traces.join(" و")}.</>}
-            </p>
-          )}
+          <h2 className="product__subhead">ما الذي يميّزها؟</h2>
+          <ul className="product__points">
+            <li>{product.taste}</li>
+          </ul>
 
-          <h2 className="product__subhead">السعرات</h2>
-          <table className="choc-kcal">
-            <tbody>
-              <tr>
-                <th>لكل 10 غ</th>
-                <td dir="ltr">{product.kcalPer10g} kcal</td>
-              </tr>
-              <tr>
-                <th>لكل 100 غ</th>
-                <td dir="ltr">{product.kcalPer100g} kcal</td>
-              </tr>
-            </tbody>
-          </table>
-          <p className="hint">محسوبة من مكونات الوصفة.</p>
+          {l && (
+            <>
+              <h2 className="product__subhead">المكونات</h2>
+              <p>{l.ingredientsAr}</p>
+              <p className="product__allergy">
+                <strong>يحتوي على:</strong> {l.containsAr}
+              </p>
+
+              <h2 className="product__subhead">القيم الغذائية</h2>
+              <figure className="product__label">
+                <Image
+                  src={l.image}
+                  alt={`القيم الغذائية والمكونات: ${product.nameAr}. ${product.kcalPer10g} سعرة حرارية لكل 10 غ، ${product.kcalPer100g} لكل 100 غ.`}
+                  width={1000}
+                  height={1367}
+                  sizes="(max-width: 700px) 100vw, 480px"
+                />
+                <figcaption>القيم لكل 10 غ ولكل 100 غ، تقديرية من مكونات الوصفة.</figcaption>
+              </figure>
+            </>
+          )}
         </div>
       </section>
 

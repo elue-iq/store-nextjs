@@ -25,7 +25,11 @@ export function CareNote({ slug, compact = false }: { slug: string; compact?: bo
   // Diabetes: carbohydrates and sugars of one piece, as on the label (product page only).
   // A mixed jar: the range of its flavors.
   let carbs: string | null = null;
-  if (care.diabetes && !compact) {
+  if (care.diabetes && !compact && p.chocLabel) {
+    // The chocolate line: per 10 g (no per-piece label).
+    const c = p.chocLabel.per100;
+    carbs = `لكل 10 غ: كاربوهيدرات ${fmt(c.carbG / 10)} غ · سكريات ${fmt(c.sugarsG / 10)} غ`;
+  } else if (care.diabetes && !compact) {
     const per = (isMix(p) ? mixParts(p) : [p]).map(carbsPerPiece).filter((c): c is NonNullable<typeof c> => Boolean(c));
     if (per.length) {
       carbs = `للحبة${isMix(p) ? " حسب النكهة" : ""}: كاربوهيدرات ${range(per.map((c) => c.carbG))} غ · سكريات ${range(per.map((c) => c.sugarsG))} غ`;
