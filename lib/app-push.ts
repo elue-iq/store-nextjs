@@ -4,7 +4,7 @@ import { dataClient } from "./data";
 import { parseJsonResult } from "./json-result";
 import { vapidKeyBytes } from "./push";
 import { site } from "./site";
-import { track } from "./track";
+import { track, visitorId } from "./track";
 
 
 const ua = () => (typeof navigator === "undefined" ? "" : navigator.userAgent);
@@ -74,6 +74,7 @@ export async function saveSubscription(sub: PushSubscription, signedIn: boolean)
       authKey: json.keys?.auth ?? "",
       device: deviceName(),
       installed: isStandalone(),
+      visitor: visitorId(), // the installed app's own id: its gift clock (AppStart)
     },
     { authMode: signedIn ? "userPool" : "apiKey" },
   );

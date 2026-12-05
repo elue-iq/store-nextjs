@@ -1,7 +1,7 @@
 import Image from "next/image";
 import { Listed, ProductPrice } from "@/components/ProductPrice";
 import Link from "next/link";
-import { kcalText, nutNote, products, sharedPoints } from "@/lib/products";
+import { chocolates, kcalText, nutNote, sharedPoints, truffles } from "@/lib/products";
 import { formatIQD, site, siteUrl } from "@/lib/site";
 import { JarLabel } from "@/components/JarLabel";
 import { AddToCartButton } from "@/components/AddToCart";
@@ -65,7 +65,7 @@ export default function Home() {
           </div>
 
           <ul className="hero__flavors" aria-label="النكهات وسعرات القطعة">
-            {products.map((p) => (
+            {truffles.map((p) => (
               <Listed key={p.slug} slug={p.slug}>
                 <li>
                   <Link href={`/products/${p.slug}`} dir="ltr">
@@ -84,7 +84,7 @@ export default function Home() {
           <h2>النكهات</h2>
         </div>
         <div className="flavors__grid">
-          {products.map((p, i) => (
+          {truffles.map((p, i) => (
             <Listed key={p.slug} slug={p.slug}>
             <article className="flavor">
               <Link href={`/products/${p.slug}`} className="flavor__visual" aria-label={`${p.nameAr}: التفاصيل`}>
@@ -107,6 +107,32 @@ export default function Home() {
             السعرات والمكونات لكل نكهة
           </Link>
         </p>
+      </section>
+
+      {/* The chocolate line: its own section (no truffle claims). */}
+      <section id="chocolate" className="section flavors flavors--choc">
+        <div className="section__head">
+          <h2>شوكولاتة</h2>
+        </div>
+        <div className="flavors__grid">
+          {chocolates.map((p) => (
+            <Listed key={p.slug} slug={p.slug}>
+              <article className="flavor">
+                <Link href={`/products/${p.slug}`} className="flavor__visual" aria-label={`${p.nameAr}: التفاصيل`}>
+                  <JarLabel product={p} />
+                </Link>
+                <div className="flavor__meta">
+                  <h3>
+                    <Link href={`/products/${p.slug}`}>{p.nameAr}</Link>
+                  </h3>
+                  <ProductPrice slug={p.slug} className="flavor__price" />
+                </div>
+                <CareNote slug={p.slug} compact />
+                <AddToCartButton slug={p.slug} />
+              </article>
+            </Listed>
+          ))}
+        </div>
       </section>
 
       <section className="section story">

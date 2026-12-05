@@ -8,6 +8,7 @@ import type { Schema } from "../../data/resource";
 import { cleanCare } from "../../../lib/care";
 import { allTags, cleanTag, EVENT_TYPES, sourceOf, type CustomerFacts, type Touch } from "../../../lib/customers";
 import { orderTime } from "../../../lib/order-time";
+import { site } from "../../../lib/site";
 import { sendPush, type PushTarget } from "../place-order/push";
 
 // Knowing our customers.
@@ -261,6 +262,45 @@ async function customerCare(event: { identity: unknown; arguments: { allergies?:
     throw new Error("save_failed");
   }
   return JSON.stringify({ ok: true, care: careOf(await getCustomer(phone)) });
+}
+
+// ---- The app gift's clock -----------------------------------------------------------
+// 48 h (site.appGift.days) from the first time the installed app opened on this phone. Signed
+// in: the earliest of the customer's phones (AppGift, per WhatsApp number), so reinstalling or
+// a second phone never restarts it. The same rule as place-order's appGiftProblem.
+
+const APP_GIFT_MS = site.appGift.days * DAY;
+const appGiftOn = () => process.env.STAGE !== "amplify" || site.appGift.enabled;
+
+async function appGiftStatus(event: { identity: unknown; arguments: { visitor: string } }) {
+  const identity = event.identity as Identity;
+  if (isTeam(identity) || !appGiftOn()) return JSON.stringify({ on: false });
+  const visitor = String(event.arguments.visitor ?? "");
+  if (!VISITOR.test(visitor)) throw new Error("bad_visitor");
+  const phone = await callerPhone(identity);
+
+  const { data: row } = await client.models.AppStart.get({ visitor });
+  let start = row?.startedAt ? Date.parse(row.startedAt) : Date.now();
+  if (!row) {
+    const { errors } = await client.models.AppStart.create({ visitor, startedAt: new Date(start).toISOString(), ...(phone ? { phone } : {}) });
+    errs("saving the app start failed", errors);
+  } else if (phone && row.phone !== phone) {
+    await client.models.AppStart.update({ visitor, phone });
+  }
+
+  let used = false;
+  if (phone) {
+    const { data: kept } = await client.models.AppGift.get({ phone });
+    if (kept?.startedAt) start = Math.min(start, Date.parse(kept.startedAt));
+    if (!kept) {
+      const { errors } = await client.models.AppGift.create({ phone, startedAt: new Date(start).toISOString() });
+      errs("saving the app gift start failed", errors);
+    }
+    const { data: orders } = await client.models.Order.listOrderByPhone({ phone }, { limit: 200, selectionSet: ["couponCode", "status"] });
+    used = (orders ?? []).some((o) => o && o.couponCode === site.appGift.code && o.status !== "CANCELLED");
+  }
+  const endsAt = start + APP_GIFT_MS;
+  return JSON.stringify({ on: true, startedAt: new Date(start).toISOString(), endsAt: new Date(endsAt).toISOString(), used, expired: endsAt <= Date.now() });
 }
 
 // ---- Team ---------------------------------------------------------------------
@@ -518,5 +558,6 @@ export const handler = async (event: unknown) => {
   if (field === "customerHello") return customerHello(event as Parameters<typeof customerHello>[0]);
   if (field === "customerCare") return customerCare(event as Parameters<typeof customerCare>[0]);
   if (field === "customerAdmin") return customerAdmin(event as Parameters<typeof customerAdmin>[0]);
+  if (field === "appGiftStatus") return appGiftStatus(event as Parameters<typeof appGiftStatus>[0]);
   throw new Error("unknown_field");
 };

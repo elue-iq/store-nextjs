@@ -127,7 +127,7 @@ export function AdminOrderForm({
   }, [order?.giftCampaignId]);
   const giftCampaign = giftCampaigns.find((c) => c.id === giftKind) ?? null;
   // A campaign gives only its own flavors; a manual gift can be any flavor.
-  const giftProducts = giftCampaign ? products.filter((p) => (giftCampaign.products ?? []).includes(p.slug)) : products;
+  const giftProducts = giftCampaign ? products.filter((p) => (giftCampaign.products ?? []).includes(p.slug)) : products.filter((p) => !p.comingSoon);
   const giftPicks = giftProducts.filter((p) => (giftQty[p.slug] ?? 0) > 0).map((p) => ({ slug: p.slug, qty: giftQty[p.slug] }));
   const giftUnits = giftPicks.reduce((n, g) => n + g.qty, 0);
   const giftKey = JSON.stringify([giftUnits ? giftKind : "", products.map((p) => giftPicks.find((g) => g.slug === p.slug)?.qty ?? 0)]);
@@ -556,7 +556,7 @@ export function AdminOrderForm({
           </label>
         )}
         <ul className={`admin-order-form__items${wholesale ? " is-wholesale" : ""}`}>
-          {products.map((p) => (
+          {products.filter((p) => !p.comingSoon).map((p) => (
             <li key={p.slug}>
               <span>
                 {p.nameAr}

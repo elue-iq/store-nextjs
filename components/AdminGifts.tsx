@@ -32,7 +32,7 @@ const EMPTY: Draft = {
   startsAt: "",
   endsAt: "",
   banner: "",
-  products: products.map((p) => p.slug),
+  products: products.filter((p) => !p.comingSoon).map((p) => p.slug),
   perOrder: "1",
   minPaidJars: "1",
   cap: "",
@@ -204,7 +204,7 @@ export function AdminGifts({ orders, onOpenOrder }: { orders: Order[] | null; on
         </div>
         <fieldset className="admin-order-form__group">
           <legend>النكهات اللي يختار منها العميل هديته</legend>
-          {products.map((p) => (
+          {products.filter((p) => !p.comingSoon).map((p) => (
             <label key={p.slug} className="admin-order-form__check">
               <input
                 type="checkbox"

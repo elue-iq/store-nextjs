@@ -15,6 +15,7 @@ import {
   turnOnPush,
 } from "@/lib/app-push";
 import { site } from "@/lib/site";
+import { Countdown, useAppGift } from "./AppGiftProvider";
 
 // The installed app's first open: a sheet asking to turn on notifications. With the app gift,
 // the server sends the gift notification and the code goes straight into the cart (the customer
@@ -45,6 +46,7 @@ export function AppWelcome() {
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState<Step>("ask");
   const [gift, setGift] = useState(false);
+  const appGift = useAppGift();
 
   // The first open of the installed app (or the first after «not now» expired).
   useEffect(() => {
@@ -85,8 +87,9 @@ export function AppWelcome() {
   if (!open) return null;
 
   const signedIn = auth.status === "signedIn";
-  const withGift = appGiftOn();
-  const days = site.appGift.days === 2 ? "يومين" : `${site.appGift.days} أيام`;
+  // The gift is offered while its clock (from the app's first open) is still running.
+  const withGift = appGiftOn() && (appGift.clock ? appGift.running : true);
+  const endsAt = appGift.clock?.endsAt ?? 0;
 
   async function turnOn() {
     setStep("busy");
@@ -97,6 +100,7 @@ export function AppWelcome() {
         return;
       }
       if (signedIn) write(LINKED_KEY, auth.owner);
+      appGift.refresh();
       if (r.giftSent) {
         setGift(true);
         // Applied at checkout without typing (unless the customer already chose another code).
@@ -120,7 +124,13 @@ export function AppWelcome() {
         {step === "done" ? (
           <>
             <h2 id="app-welcome-title">{gift ? `${site.appGift.title} مفعّل` : "تم"}</h2>
-            <p>{gift ? `على طلبكم من التطبيق، خلال ${days}.` : "راح نخبركم بطلباتكم."}</p>
+            {gift ? (
+              <p>
+                على طلبكم من التطبيق. ينتهي بعد {endsAt ? <Countdown until={endsAt} /> : `${site.appGift.days * 24} ساعة`}
+              </p>
+            ) : (
+              <p>راح نخبركم بطلباتكم.</p>
+            )}
             <div className="app-welcome__actions">
               <Link href="/#flavors" className="btn btn--full" onClick={() => setOpen(false)}>
                 اطلبوا هسه
@@ -144,6 +154,11 @@ export function AppWelcome() {
             </button>
             <h2 id="app-welcome-title">{withGift ? site.appGift.title : "هلا بيكم"}</h2>
             <p>{withGift ? "فعّلوا الإشعارات وينطبق على طلبكم." : "فعّلوا الإشعارات حتى نخبركم بطلباتكم."}</p>
+            {withGift && endsAt > 0 && (
+              <p className="app-welcome__clock">
+                ينتهي بعد <Countdown until={endsAt} />
+              </p>
+            )}
             {step === "error" && <p className="app-welcome__note">ما زبطت. جرّبوا مرة ثانية.</p>}
             <div className="app-welcome__actions">
               <button type="button" className="btn btn--full" onClick={() => void turnOn()} disabled={step === "busy"}>

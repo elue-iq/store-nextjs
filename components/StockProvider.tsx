@@ -16,6 +16,7 @@ type Stock = {
   isAvailable: (slug: string) => boolean; // can be ordered (not sold out, not hidden)
   isListed: (slug: string) => boolean; // shown in the shop (not hidden)
   isHidden: (slug: string) => boolean;
+  isComingSoon: (slug: string) => boolean; // not on sale yet: «قريباً»
   discountOf: (slug: string) => number; // dinars off one jar
   priceOf: (p: Product) => number; // the jar price customers pay
   refresh: () => Promise<void>;
@@ -54,6 +55,7 @@ export function StockProvider({ children }: { children: React.ReactNode }) {
       isAvailable: c.available,
       isListed: c.listed,
       isHidden: c.hidden,
+      isComingSoon: c.comingSoon,
       discountOf: (slug) => {
         const p = getProduct(slug);
         return p ? c.discount(p) : 0;

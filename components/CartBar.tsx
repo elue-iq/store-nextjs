@@ -15,16 +15,17 @@ import { useQuote, type Quote } from "./CouponBox";
 import { appDeviceNow } from "@/lib/app-push";
 import { priceCart } from "@/lib/order-text";
 import { formatIQD, freeDeliveryFor, site } from "@/lib/site";
+import { Countdown, useAppGift } from "./AppGiftProvider";
 
 const SHOP = (path: string) => path === "/" || path.startsWith("/products/") || path === "/reviews";
 
 // A coupon the server accepted for this cart (null: none, or not accepted).
-export type CartDeal = { label: string; free: boolean };
+export type CartDeal = { label: string; free: boolean; app?: boolean };
 
 export function dealOf(quote: Quote | null): CartDeal | null {
   if (!quote?.coupon?.ok) return null;
   const label = quote.coupon.code === site.appGift.code ? "هدية التطبيق" : (quote.coupon.label ?? "");
-  return { label, free: quote.freeDelivery };
+  return { label, free: quote.freeDelivery, app: quote.coupon.code === site.appGift.code };
 }
 
 // The cart's coupon as the server sees it (the same inputs as the checkout), so the bar never
@@ -66,6 +67,8 @@ export function FreeDeliveryProgress({ jars, deal = null, pending = false }: { j
   const left = need - jars;
   const done = Boolean(deal?.free) || freeDeliveryFor(jars);
   const extra = deal && deal.label && deal.label !== "توصيل مجاني" ? deal.label : "";
+  const appGift = useAppGift();
+  const until = deal?.app && appGift.running && appGift.clock ? appGift.clock.endsAt : 0;
   return (
     <div className={`free-progress${done ? " is-done" : ""}`} role="status" aria-live="polite">
       {pending ? (
@@ -73,6 +76,12 @@ export function FreeDeliveryProgress({ jars, deal = null, pending = false }: { j
       ) : done ? (
         <p>
           <span aria-hidden="true">✓ </span>التوصيل مجاني لطلبكم{extra ? ` · ${extra}` : ""}
+          {until > 0 && (
+            <>
+              {" · "}
+              <Countdown until={until} />
+            </>
+          )}
         </p>
       ) : (
         <>

@@ -117,13 +117,14 @@ export function CustomerProvider({ children }: { children: React.ReactNode }) {
     if (said.current === `${phone}:${isFresh}`) return;
     said.current = `${phone}:${isFresh}`;
     fresh.current = false;
-    void dataClient.mutations
-      .customerHello({
+    if (typeof dataClient.mutations.customerHello !== "function") return;
+    void Promise.resolve()
+      .then(() => dataClient.mutations.customerHello({
         visitor: visitorId(),
         attribution: JSON.stringify(readAttribution() ?? {}),
         installed: isStandalone(),
         fresh: isFresh,
-      })
+      }))
       .then(({ data, errors }) => {
         if (errors?.length) throw new Error(errors[0].message);
         const r = parseJsonResult<{ ok?: boolean; care?: Care }>(data);

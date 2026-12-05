@@ -383,6 +383,7 @@ const schema = a
         // The customer's id (Cognito sub) as a plain field: the server matches and finds a
         // customer's phones by it (reads return «owner» in a shortened form).
         ownerSub: a.string(),
+        visitor: a.string(), // the installed app's visitor id: its gift clock (AppStart)
       })
       .secondaryIndexes((index) => [index("endpoint"), index("owner"), index("ownerSub")])
       // Written only by the server (appSubscribe): a customer can see and remove their own phones.
@@ -396,6 +397,19 @@ const schema = a
         startedAt: a.datetime().required(),
       })
       .identifier(["phone"])
+      .authorization((allow) => [allow.group("ADMINS").to(["read"])]),
+
+    // The app gift's clock (48 h) starts the first time the installed app opens on a phone: one
+    // row per installed app (its visitor id, lib/track.ts), kept by the server so reopening the
+    // app never restarts it. Once the customer signs in, their number's start (AppGift) is the
+    // earliest of their phones, so reinstalling doesn't restart it either.
+    AppStart: a
+      .model({
+        visitor: a.string().required(),
+        startedAt: a.datetime().required(),
+        phone: a.string(),
+      })
+      .identifier(["visitor"])
       .authorization((allow) => [allow.group("ADMINS").to(["read"])]),
 
     // Team-only prices, never shown to customers: the default wholesale jar price (lib/wholesale.ts).
@@ -602,6 +616,7 @@ const schema = a
         authKey: a.string().required(),
         device: a.string(),
         installed: a.boolean(), // opened from the Home Screen (the gift is for the installed app only)
+        visitor: a.string(), // the installed app's visitor id (its gift clock, AppStart)
       })
       .returns(a.json())
       .authorization((allow) => [allow.publicApiKey(), allow.authenticated()])
@@ -738,6 +753,15 @@ const schema = a
       .arguments({ allergies: a.string().array(), diabetes: a.boolean() })
       .returns(a.json())
       .authorization((allow) => [allow.authenticated()])
+      .handler(a.handler.function(customers)),
+
+    // The installed app: its gift clock (starts at its first open; the customer's earliest phone
+    // once they are signed in), whether the gift was already used. Signed in or not.
+    appGiftStatus: a
+      .mutation()
+      .arguments({ visitor: a.string().required() })
+      .returns(a.json())
+      .authorization((allow) => [allow.publicApiKey(), allow.authenticated()])
       .handler(a.handler.function(customers)),
 
     // Activity from the site (lib/track.ts), a few actions at a time. Signed in or not.

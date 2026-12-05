@@ -7,6 +7,19 @@ import { normalizeCode } from "@/lib/coupons";
 import Link from "next/link";
 import { formatIQD, minusIQD, site } from "@/lib/site";
 import type { GiftQuote } from "@/lib/gifts";
+import { Countdown, useAppGift } from "./AppGiftProvider";
+
+// How long the app gift has left (in the installed app, while it runs).
+function AppGiftLeft() {
+  const { running, clock } = useAppGift();
+  if (!running || !clock) return null;
+  return (
+    <>
+      {" · "}
+      <Countdown until={clock.endsAt} />
+    </>
+  );
+}
 
 // The server's price for a cart (query «quote»): coupon, credit, delivery. The checkout
 // shows exactly what placeOrder will charge.
@@ -115,7 +128,14 @@ export function CouponBox({
       <div className={c && !c.ok ? "coupon-box is-bad" : "coupon-box is-on"}>
         <div className="coupon-box__chip">
           <span>
-            {code === site.appGift.code ? <strong>هدية التطبيق</strong> : <strong dir="ltr">{code}</strong>}
+            {code === site.appGift.code ? (
+              <strong>
+                هدية التطبيق
+                <AppGiftLeft />
+              </strong>
+            ) : (
+              <strong dir="ltr">{code}</strong>
+            )}
             {c?.ok ? ` · ${c.label}` : loading ? " · نتحقق…" : ""}
           </span>
           <button type="button" className="link-button" onClick={onRemove} aria-label="إزالة الكود">

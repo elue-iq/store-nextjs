@@ -20,6 +20,7 @@ import { AppWelcome } from "@/components/AppWelcome";
 import { AppOfferBanner } from "@/components/AppOfferBanner";
 import { CustomerProvider } from "@/components/CustomerProvider";
 import { CareAsk } from "@/components/CareAsk";
+import { AppGiftProvider } from "@/components/AppGiftProvider";
 import { site, siteUrl } from "@/lib/site";
 
 const description =
@@ -65,6 +66,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <ToastProvider>
           <AuthProvider>
             <CustomerProvider>
+            <AppGiftProvider>
             <StockProvider>
               <CartProvider>
                 <Header />
@@ -82,6 +84,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 </ChromeGate>
               </CartProvider>
             </StockProvider>
+            </AppGiftProvider>
             </CustomerProvider>
           </AuthProvider>
         </ToastProvider>

@@ -3,7 +3,8 @@ import { Listed, ProductPrice } from "@/components/ProductPrice";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getProduct, kcalText, kcalUnitAr, kcalUnitEn, mixParts, products, sharedPoints } from "@/lib/products";
+import { getProduct, kcalText, kcalUnitAr, kcalUnitEn, lineOf, mixParts, products, sameLine, sharedPoints } from "@/lib/products";
+import { ALLERGEN_WORD, MAY_CONTAIN_TRACES } from "@/lib/care";
 import { formatIQD, siteUrl } from "@/lib/site";
 import { JarLabel } from "@/components/JarLabel";
 import { ProductBuyBox } from "@/components/AddToCart";
@@ -22,6 +23,16 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const product = getProduct(slug);
   if (!product) return {};
+  if (lineOf(product) === "chocolate") {
+    const title = product.nameEn;
+    const description = `${product.nameAr}: ${product.kcalPer10g} سعرة لكل 10 غ، محسوبة من الوصفة.`;
+    return {
+      title,
+      description,
+      alternates: { canonical: `/products/${product.slug}` },
+      openGraph: { title: `ÉLUE ${title}`, description, url: `/products/${product.slug}`, siteName: "ÉLUE", type: "website", locale: "ar_IQ" },
+    };
+  }
   const title = `${product.nameEn} Truffles`;
   const description = product.nutrition
     ? `${product.nameAr}: ${kcalText(product)} سعرة حرارية في المتوسط لكل قطعة، بلا سكر مضاف. ${formatIQD(product.price)} للعلبة.`
@@ -36,12 +47,92 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
+// The chocolate line: plain chocolate, so none of the truffles' claims (no added sugar, vegetables,
+// the jar, the fridge). Calories per 10 g and per 100 g from the recipe.
+function ChocolatePage({ slug }: { slug: string }) {
+  const product = getProduct(slug)!;
+  const others = sameLine(product);
+  const contains = product.allergens.map((a) => ALLERGEN_WORD[a]);
+  const traces = MAY_CONTAIN_TRACES.filter((a) => !product.allergens.includes(a)).map((a) => ALLERGEN_WORD[a]);
+  return (
+    <>
+      <section className="product">
+        <div className="product__visual">
+          <JarLabel product={product} size="large" />
+        </div>
+        <div className="product__info">
+          <Link href="/#chocolate" className="back-link">
+            كل الشوكولاتة
+          </Link>
+          <h1>{product.nameAr}</h1>
+          <p className="product__en" dir="ltr">
+            {product.nameEn}
+          </p>
+          <p className="product__kcal">
+            <strong dir="ltr">{product.kcalPer10g} kcal</strong>
+            <span>لكل 10 غ</span>
+          </p>
+          <ProductPrice slug={product.slug} className="product__price" />
+          <ProductSeen slug={product.slug} />
+          <CareNote slug={product.slug} />
+          <ProductBuyBox slug={product.slug} />
+
+          <h2 className="product__subhead">المكونات</h2>
+          <p>{product.ingredients.join("، ")}</p>
+          {(contains.length > 0 || traces.length > 0) && (
+            <p className="product__allergy">
+              {contains.length > 0 && (
+                <>
+                  <strong>يحتوي على:</strong> {contains.join("، ")}.{" "}
+                </>
+              )}
+              {traces.length > 0 && <>قد يحتوي آثار {traces.join(" و")}.</>}
+            </p>
+          )}
+
+          <h2 className="product__subhead">السعرات</h2>
+          <table className="choc-kcal">
+            <tbody>
+              <tr>
+                <th>لكل 10 غ</th>
+                <td dir="ltr">{product.kcalPer10g} kcal</td>
+              </tr>
+              <tr>
+                <th>لكل 100 غ</th>
+                <td dir="ltr">{product.kcalPer100g} kcal</td>
+              </tr>
+            </tbody>
+          </table>
+          <p className="hint">محسوبة من مكونات الوصفة.</p>
+        </div>
+      </section>
+
+      {others.length > 0 && (
+        <section className="section others">
+          <h2>شوكولاتة أخرى</h2>
+          <div className="others__grid">
+            {others.map((p) => (
+              <Listed key={p.slug} slug={p.slug}>
+                <Link href={`/products/${p.slug}`} className="others__item">
+                  <JarLabel product={p} />
+                  <span>{p.nameAr}</span>
+                </Link>
+              </Listed>
+            ))}
+          </div>
+        </section>
+      )}
+    </>
+  );
+}
+
 export default async function ProductPage({ params }: Props) {
   const { slug } = await params;
   const product = getProduct(slug);
   if (!product) notFound();
 
-  const others = products.filter((p) => p.slug !== product.slug);
+  if (lineOf(product) === "chocolate") return <ChocolatePage slug={product.slug} />;
+  const others = sameLine(product);
   const parts = mixParts(product); // the flavors inside a mixed jar
   const n = product.nutrition;
 

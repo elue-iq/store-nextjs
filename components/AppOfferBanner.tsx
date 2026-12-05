@@ -111,6 +111,7 @@ export function AppOfferBanner() {
               ✕
             </button>
             <h2 id="app-offer-title">حمّلوا التطبيق واحصلوا على {site.appGift.title}</h2>
+            <p className="app-offer__when">{site.appGift.days * 24} ساعة تبدي من تفتحون التطبيق</p>
             <div className="app-welcome__actions">
               <button
                 type="button"

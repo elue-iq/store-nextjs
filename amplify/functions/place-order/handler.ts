@@ -1062,18 +1062,40 @@ async function appGiftProblem(owner: string | null, device: string | null, phone
     const { errors } = await client.models.CustomerPush.update({ id: row.id, owner, ownerSub: subOf(owner) });
     if (errors?.length) console.error("linking the app phone failed", JSON.stringify(errors));
   }
+  // The clock started when this app first opened (AppStart), or at the latest when its gift
+  // notification was accepted; for a customer, the earliest of all their phones (AppGift).
   let start = Date.parse(row.giftSentAt);
+  const opened = await appStartOf(row.visitor);
+  if (opened !== null) start = Math.min(start, opened);
   if (phone) {
     const kept = await appGiftStart(phone);
-    if (kept !== null) start = kept;
+    if (kept !== null) start = Math.min(start, kept);
     else {
       // The customer's first gift: the earliest of their phones.
-      if (owner) for (const r of await customerPhones(owner)) if (r.giftSentAt) start = Math.min(start, Date.parse(r.giftSentAt));
+      if (owner)
+        for (const r of await customerPhones(owner)) {
+          if (r.giftSentAt) start = Math.min(start, Date.parse(r.giftSentAt));
+          const o = await appStartOf(r.visitor);
+          if (o !== null) start = Math.min(start, o);
+        }
       const { errors } = await client.models.AppGift.create({ phone, startedAt: new Date(start).toISOString() });
       if (errors?.length) console.error("saving the app gift start failed", JSON.stringify(errors));
     }
   }
   return Date.now() - start > APP_GIFT_MS ? "expired" : null;
+}
+
+// When an installed app first opened (customers function, appGiftStatus).
+async function appStartOf(visitor: string | null | undefined): Promise<number | null> {
+  if (!visitor) return null;
+  const { data } = await client.models.AppStart.get({ visitor });
+  return data?.startedAt ? Date.parse(data.startedAt) : null;
+}
+
+// The customer already ordered with the app gift (not cancelled): it was once only.
+async function appGiftUsed(phone: string): Promise<boolean> {
+  const { data } = await client.models.Order.listOrderByPhone({ phone }, { limit: 200, selectionSet: ["couponCode", "status"] });
+  return (data ?? []).some((o) => o && o.couponCode === site.appGift.code && o.status !== "CANCELLED");
 }
 
 // The app gift's coupon (free delivery, once per customer), made the first time it is needed.
@@ -1110,9 +1132,10 @@ const PUSH_HOST = /^(fcm\.googleapis\.com|web\.push\.apple\.com|updates\.push\.s
 // account (ÉLUE can still reach the phone); the same phone signed in later is linked to the account.
 async function appSubscribe(event: {
   identity: unknown;
-  arguments: { endpoint: string; p256dh: string; authKey: string; device?: string | null; installed?: boolean | null };
+  arguments: { endpoint: string; p256dh: string; authKey: string; device?: string | null; installed?: boolean | null; visitor?: string | null };
 }) {
   const a = event.arguments;
+  const visitor = /^[A-Za-z0-9-]{8,64}$/.test(String(a.visitor ?? "")) ? String(a.visitor) : null;
   const endpoint = String(a.endpoint ?? "").trim();
   let host = "";
   try {
@@ -1140,31 +1163,45 @@ async function appSubscribe(event: {
     if (row.p256dh !== p256dh) update.p256dh = p256dh;
     if (row.authKey !== authKey) update.authKey = authKey;
     if (device && row.device !== device) update.device = device;
+    if (visitor && row.visitor !== visitor) update.visitor = visitor;
     if (Object.keys(update).length) {
       const { errors } = await client.models.CustomerPush.update({ id: row.id, ...update });
       if (errors?.length) console.error("updating a customer push failed", JSON.stringify(errors));
     }
     await Promise.all(extra.map((x) => client.models.CustomerPush.delete({ id: x.id })));
   } else {
-    const { data: made, errors } = await client.models.CustomerPush.create({ endpoint, p256dh, authKey, device, ...(owner ? { owner, ownerSub: subOf(owner) } : {}) });
+    const { data: made, errors } = await client.models.CustomerPush.create({
+      endpoint,
+      p256dh,
+      authKey,
+      device,
+      ...(visitor ? { visitor } : {}),
+      ...(owner ? { owner, ownerSub: subOf(owner) } : {}),
+    });
     if (errors?.length || !made) {
       console.error("saving a customer push failed", JSON.stringify(errors));
       throw new Error("save_failed");
     }
     saved = made;
   }
-  // The gift arrives as a notification, once per phone, only in the installed app, and only for
-  // a customer who never had it. The push service accepting it is the proof that notifications
-  // work (a made-up address is refused), so the gift needs it (appGiftProblem).
+  // The gift arrives as a notification, once per phone, only in the installed app, while its
+  // clock (48 h from the app's first open; the customer's earliest phone) is still running and it
+  // was never used. The push service accepting it is the proof that notifications work (a
+  // made-up address is refused), so the gift needs it (appGiftProblem).
   let giftSent = Boolean(saved?.giftSentAt);
+  let expired = false;
   if (appGiftOn() && a.installed && saved && !saved.giftSentAt) {
     const phone = owner ? await customerPhone(identity) : null;
-    const hadIt = phone ? (await appGiftStart(phone)) !== null : false;
-    if (!hadIt) {
+    const starts = [Date.now(), await appStartOf(visitor), phone ? await appGiftStart(phone) : null].filter((n): n is number => n !== null);
+    const endsAt = Math.min(...starts) + APP_GIFT_MS;
+    expired = endsAt <= Date.now();
+    const used = phone ? await appGiftUsed(phone) : false;
+    if (!expired && !used) {
       const gift = await ensureAppCoupon();
+      const hours = Math.max(1, Math.floor((endsAt - Date.now()) / 3600_000));
       const r = await sendPush([{ id: saved.id, endpoint, p256dh, authKey }], {
         title: "هديتكم من ÉLUE",
-        body: `${gift.title} على طلبكم الجاي، صالح ${site.appGift.days === 2 ? "ليومين" : `${site.appGift.days} أيام`}. ينطبق وحده لمن تطلبون من التطبيق.`,
+        body: `${gift.title} على طلبكم من التطبيق. باقي ${hours} ساعة.`,
         url: `/?coupon=${encodeURIComponent(gift.code)}`,
         tag: "app-gift",
       });
@@ -1173,7 +1210,7 @@ async function appSubscribe(event: {
       else console.error("app gift notification not sent", JSON.stringify(r));
     }
   }
-  return JSON.stringify({ ok: true, linked: Boolean(owner), giftSent, days: site.appGift.days });
+  return JSON.stringify({ ok: true, linked: Boolean(owner), giftSent, expired, days: site.appGift.days });
 }
 
 // pushTest: «تجربة» in the admin app sends one notification to that phone.

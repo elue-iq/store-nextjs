@@ -25,7 +25,7 @@ export const CARE_LABEL: Record<CareKey, string> = {
 };
 
 // The word used in a warning: «تحتوي حليب».
-const ALLERGEN_WORD: Record<Allergen, string> = {
+export const ALLERGEN_WORD: Record<Allergen, string> = {
   treenuts: "مكسرات",
   peanuts: "فول سوداني",
   milk: "حليب",

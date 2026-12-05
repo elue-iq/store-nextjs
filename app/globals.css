@@ -7487,3 +7487,91 @@ button.tag-chip {
   font: inherit;
   background: var(--paper);
 }
+
+/* ---- App gift clock (components/AppGiftProvider.tsx) ---------------------------------- */
+.countdown {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  unicode-bidi: isolate;
+}
+
+.app-welcome__clock {
+  margin: 0.2rem 0 0;
+  color: var(--terracotta);
+  font-weight: 600;
+}
+
+.app-offer__when {
+  margin: -0.2rem 0 0.9rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+/* ---- The chocolate line: a plain tile instead of the jar label ------------------------ */
+.choc-tile {
+  position: relative;
+  aspect-ratio: 1;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 0.5rem;
+  padding: 1rem;
+  border-radius: var(--radius-panel);
+  background: linear-gradient(160deg, var(--band), color-mix(in srgb, var(--band) 70%, #000));
+  color: var(--paper);
+  text-align: center;
+}
+
+.choc-tile__brand {
+  font-family: var(--font-display, inherit);
+  letter-spacing: 0.18em;
+  font-size: 0.85rem;
+  opacity: 0.8;
+}
+
+.choc-tile__name {
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.choc-tile__kcal {
+  font-size: 0.8rem;
+  opacity: 0.85;
+}
+
+.choc-tile--large .choc-tile__name {
+  font-size: 1.6rem;
+}
+
+.choc-tile--large .choc-tile__brand {
+  font-size: 1.1rem;
+}
+
+.choc-kcal {
+  border-collapse: collapse;
+  margin: 0.4rem 0;
+}
+
+.choc-kcal th,
+.choc-kcal td {
+  padding: 0.35rem 0.9rem;
+  border-bottom: 1px solid rgba(59, 42, 35, 0.1);
+  text-align: start;
+}
+
+.others__item .choc-tile {
+  width: 100%;
+  min-width: 0;
+  padding: 0.5rem;
+  gap: 0.25rem;
+}
+
+.others__item .choc-tile__name {
+  font-size: 0.8rem;
+}
+
+.others__item .choc-tile__brand,
+.others__item .choc-tile__kcal {
+  font-size: 0.65rem;
+}
