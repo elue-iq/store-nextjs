@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Listed, ProductPrice } from "@/components/ProductPrice";
 import Image from "next/image";
+import { ProductGallery } from "@/components/ProductGallery";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getProduct, kcalText, kcalUnitAr, kcalUnitEn, lineOf, mixParts, products, sameLine, sharedPoints } from "@/lib/products";
@@ -56,7 +57,10 @@ function ChocolatePage({ slug }: { slug: string }) {
     <>
       <section className="product">
         <div className="product__visual">
-          <JarLabel product={product} size="large" />
+          <ProductGallery
+            photo={<JarLabel product={product} size="large" preload />}
+            labels={l ? [{ image: l.image, alt: `القيم الغذائية: ${product.nameAr}`, href: "#nutrition" }] : []}
+          />
         </div>
         <div className="product__info">
           <Link href="/#chocolate" className="back-link">
@@ -88,7 +92,7 @@ function ChocolatePage({ slug }: { slug: string }) {
                 <strong>يحتوي على:</strong> {l.containsAr}
               </p>
 
-              <h2 className="product__subhead">القيم الغذائية</h2>
+              <h2 className="product__subhead" id="nutrition">القيم الغذائية</h2>
               <figure className="product__label">
                 <Image
                   src={l.image}
@@ -174,7 +178,18 @@ export default async function ProductPage({ params }: Props) {
       />
       <section className="product">
         <div className="product__visual">
-          <JarLabel product={product} size="large" preload />
+          <ProductGallery
+            photo={<JarLabel product={product} size="large" preload />}
+            labels={
+              n
+                ? [{ image: n.image, alt: `القيم الغذائية: ${product.nameAr}`, href: "#nutrition" }]
+                : parts.flatMap((p) =>
+                    p.nutrition
+                      ? [{ image: p.nutrition.image, alt: `القيم الغذائية: ${p.nameAr}`, href: `/products/${p.slug}#nutrition`, name: p.nameAr }]
+                      : [],
+                  )
+            }
+          />
         </div>
         <div className="product__info">
           <Link href="/#flavors" className="back-link">
@@ -213,7 +228,7 @@ export default async function ProductPage({ params }: Props) {
                 <strong>يحتوي على:</strong> {n.containsAr}
               </p>
 
-              <h2 className="product__subhead">القيم الغذائية</h2>
+              <h2 className="product__subhead" id="nutrition">القيم الغذائية</h2>
               <figure className="product__label">
                 <Image
                   src={n.image}

@@ -1,0 +1,99 @@
+"use client";
+
+import Image from "next/image";
+import { useEffect, useRef, useState } from "react";
+
+// The product page's picture: swipe from the photo to the nutrition label (like an Instagram
+// carousel). The label slide shows the top of the label (calories and the main values) at a size
+// people can read; a tap goes to the full label further down the page.
+
+export type GalleryLabel = {
+  image: string; // /products/nutrition/<slug>.png
+  alt: string;
+  href: string; // where a tap goes: the full label on this page, or the flavor's own page
+  name?: string; // a mixed jar: which flavor this label is (shown on the button)
+};
+
+const HINT_KEY = "elue.galleryHint";
+
+export function ProductGallery({ photo, labels }: { photo: React.ReactNode; labels: GalleryLabel[] }) {
+  const track = useRef<HTMLDivElement>(null);
+  const [index, setIndex] = useState(0);
+  const [hint, setHint] = useState(false);
+  const count = 1 + labels.length;
+
+  // Show once per phone that the picture swipes: the next slide peeks in and back.
+  useEffect(() => {
+    if (labels.length === 0) return;
+    try {
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      if (localStorage.getItem(HINT_KEY)) return;
+      localStorage.setItem(HINT_KEY, "1");
+    } catch {
+      return;
+    }
+    setHint(true);
+    const t = window.setTimeout(() => setHint(false), 2200);
+    return () => window.clearTimeout(t);
+  }, [labels.length]);
+
+  function onScroll() {
+    const el = track.current;
+    if (!el || !el.clientWidth) return;
+    // RTL scrolls to negative values; Math.abs covers both directions.
+    const i = Math.round(Math.abs(el.scrollLeft) / el.clientWidth);
+    if (i !== index) setIndex(Math.min(Math.max(i, 0), count - 1));
+  }
+
+  function go(i: number) {
+    const slide = track.current?.children[i] as HTMLElement | undefined;
+    slide?.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "start" });
+  }
+
+  if (labels.length === 0) return <>{photo}</>;
+
+  return (
+    <div className={`gallery${hint ? " gallery--hint" : ""}`}>
+      <div
+        ref={track}
+        className="gallery__track"
+        onScroll={onScroll}
+        tabIndex={0}
+        role="region"
+        aria-roledescription="carousel"
+        aria-label="صورة المنتج وقيمه الغذائية"
+      >
+        <div className="gallery__slide" aria-label={`1 من ${count}`}>
+          {photo}
+        </div>
+        {labels.map((l, i) => (
+          <div className="gallery__slide" key={l.image} aria-label={`${i + 2} من ${count}`}>
+            <a href={l.href} className="gallery__label">
+              <Image
+                src={l.image}
+                alt={l.alt}
+                fill
+                sizes="(max-width: 900px) 100vw, 50vw"
+                className="gallery__label-img"
+              />
+              {/* A mixed jar: the flavor's name, and a tap opens that flavor's page. */}
+              <span className="gallery__more">{l.name ? `${l.name} ←` : "القيم كاملة ↓"}</span>
+            </a>
+          </div>
+        ))}
+      </div>
+      <div className="gallery__dots">
+        {Array.from({ length: count }, (_, i) => (
+          <button
+            key={i}
+            type="button"
+            className={`gallery__dot${i === index ? " is-on" : ""}`}
+            aria-label={i === 0 ? "الصورة" : labels[i - 1].name ? `القيم الغذائية: ${labels[i - 1].name}` : "القيم الغذائية"}
+            aria-current={i === index}
+            onClick={() => go(i)}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
