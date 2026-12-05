@@ -34,9 +34,8 @@ export const ALLERGEN_WORD: Record<Allergen, string> = {
   gluten: "غلوتين",
 };
 
-// Made in the same kitchen as the nut flavors, so a flavor without nuts may still carry traces.
-// CONFIRM with the team: if the nut flavors are made on separate tools, empty this list.
-export const MAY_CONTAIN_TRACES: Allergen[] = ["treenuts", "peanuts"];
+// No «may contain traces»: a product contains an allergen or it doesn't (Sadeq, 5 Dec 2026).
+export const MAY_CONTAIN_TRACES: Allergen[] = [];
 
 export type Care = { allergies: Allergen[]; diabetes: boolean; answeredAt: string | null };
 export const NO_CARE: Care = { allergies: [], diabetes: false, answeredAt: null };

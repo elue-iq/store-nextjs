@@ -29,11 +29,15 @@ export type ProductLine = "truffle" | "chocolate";
 export type Product = {
   slug: ProductSlug;
   line?: ProductLine; // not set = truffle
-  // Shown with «قريباً» and can't be ordered yet (no price, photos or label yet).
+  // Shown with «قريباً» and can't be ordered yet (no price yet).
   comingSoon?: boolean;
+  // The chocolate line: grams in one pack (about; it varies by a few grams).
+  packG?: number;
   // The chocolate line: calories per 10 g and per 100 g (from the recipe; no per-piece label).
   kcalPer10g?: number;
   kcalPer100g?: number;
+  // The chocolate line's label (no per-piece serving): per 100 g, estimated from the recipe.
+  chocLabel?: ChocLabel;
   nameEn: string;
   nameAr: string;
   kcalPerPiece: number | null; // null for a mixed jar: see kcalText
@@ -83,7 +87,23 @@ export type Nutrition = {
   containsAr: string;
 };
 
+// The chocolate line's nutrition label: per 100 g, estimated from the recipe (calories from
+// ÉLUE's ingredient table; the rest from USDA reference values for each ingredient: dark
+// chocolate 45–59% cacao, milk chocolate, hazelnuts, almonds, raisins, dried mango). The label
+// picture is /public/products/nutrition/<slug>.png (10 g and 100 g columns).
+export type ChocLabel = {
+  image: string;
+  per100: { fatG: number; satFatG: number; sodiumMg: number; carbG: number; fibreG: number; sugarsG: number; proteinG: number };
+  ingredientsEn: string;
+  ingredientsAr: string;
+  containsEn: string;
+  containsAr: string;
+};
+
 const PRICE = 15000;
+// The chocolate line: 6,000 IQD a pack of about 92 g (±3 g) (Sadeq, 5 Dec 2026).
+const CHOC_PRICE = 6000;
+const CHOC_PACK_G = 92;
 
 export const products: Product[] = [
   {
@@ -255,96 +275,139 @@ export const products: Product[] = [
   // dried grapes counted like raisins (~300 per 100 g); salt and vanilla ~0. Ordinary chocolate
   // calories: NOT the truffles' lower-calorie promise. The figures change with the chocolate's
   // brand and cocoa %: recalculate from its label when we have it.
-  // CONFIRM before selling: price, size/format, photos, full ingredients, the chocolate's label
-  // (soy? milk in the dark?), whether these count toward free delivery (3 jars).
+  // Allergens: soy from the chocolate (the dark chocolate truffle's label shows it comes with
+  // the chocolate), milk in the milk chocolate, tree nuts where the recipe has hazelnut/almond.
+  // On sale (Sadeq, 5 Dec 2026): 6,000 IQD a pack of ~92 g; stock is set on /admin «المنتجات».
+  // A pack counts like a jar (free delivery from 3, coupons, the order limit).
+  // CONFIRM: photos, salt/vanilla in every recipe, the milk chocolate's label (soy?).
   {
     slug: "choc-dark",
     line: "chocolate",
-    comingSoon: true,
+    packG: CHOC_PACK_G,
     nameEn: "Chocolate · Dark",
     nameAr: "دارك شوكولات",
     kcalPerPiece: null,
     kcalPer10g: 56,
     kcalPer100g: 560,
-    price: 0,
+    price: CHOC_PRICE,
     band: "#2E2926",
     taste: "شوكولاتة داكنة سادة",
     points: [],
     ingredients: ["شوكولاتة داكنة"],
-    allergens: [],
+    allergens: ["soy"],
     image: null,
+    chocLabel: {
+      image: "/products/nutrition/choc-dark.png",
+      per100: { fatG: 31.3, satFatG: 18.5, sodiumMg: 24, carbG: 61.2, fibreG: 7.0, sugarsG: 47.9, proteinG: 4.9 },
+      ingredientsEn: "Dark chocolate, salt, vanilla.",
+      ingredientsAr: "شوكولاتة داكنة، ملح، فانيلا.",
+      containsEn: "Soy.",
+      containsAr: "صويا.",
+    },
     nutrition: null,
   },
   {
     slug: "choc-dark-hazelnut",
     line: "chocolate",
-    comingSoon: true,
+    packG: CHOC_PACK_G,
     nameEn: "Chocolate · Dark Hazelnut",
     nameAr: "دارك شوكولات بالبندق",
     kcalPerPiece: null,
     kcalPer10g: 58,
     kcalPer100g: 576,
-    price: 0,
+    price: CHOC_PRICE,
     band: "#5A3E2B",
     taste: "شوكولاتة داكنة مع البندق",
     points: [],
     ingredients: ["شوكولاتة داكنة", "بندق"],
-    allergens: ["treenuts"],
+    allergens: ["soy", "treenuts"],
     image: null,
+    chocLabel: {
+      image: "/products/nutrition/choc-dark-hazelnut.png",
+      per100: { fatG: 38.1, satFatG: 15.3, sodiumMg: 18, carbG: 50.9, fibreG: 7.6, sugarsG: 37.9, proteinG: 7.2 },
+      ingredientsEn: "Dark chocolate, hazelnuts, salt, vanilla.",
+      ingredientsAr: "شوكولاتة داكنة، بندق، ملح، فانيلا.",
+      containsEn: "Soy, tree nuts (hazelnut).",
+      containsAr: "صويا، مكسرات (بندق).",
+    },
     nutrition: null,
   },
   {
     slug: "choc-dark-raisin-cardamom",
     line: "chocolate",
-    comingSoon: true,
+    packG: CHOC_PACK_G,
     nameEn: "Chocolate · Dark Raisin & Cardamom",
     nameAr: "دارك شوكولات بالزبيب والهيل",
     kcalPerPiece: null,
     kcalPer10g: 50,
     kcalPer100g: 500,
-    price: 0,
+    price: CHOC_PRICE,
     band: "#4A2E2A",
     taste: "شوكولاتة داكنة مع الزبيب والهيل",
     points: [],
     ingredients: ["شوكولاتة داكنة", "زبيب", "هيل"],
-    allergens: [],
+    allergens: ["soy"],
     image: null,
+    chocLabel: {
+      image: "/products/nutrition/choc-dark-raisin-cardamom.png",
+      per100: { fatG: 24.2, satFatG: 14.3, sodiumMg: 21, carbG: 65.3, fibreG: 6.2, sugarsG: 50.5, proteinG: 4.5 },
+      ingredientsEn: "Dark chocolate, raisins, cardamom, salt, vanilla.",
+      ingredientsAr: "شوكولاتة داكنة، زبيب، هيل، ملح، فانيلا.",
+      containsEn: "Soy.",
+      containsAr: "صويا.",
+    },
     nutrition: null,
   },
   {
     slug: "choc-milk-mango-almond",
     line: "chocolate",
-    comingSoon: true,
+    packG: CHOC_PACK_G,
     nameEn: "Chocolate · Milk Mango & Almond",
     nameAr: "ملك شوكولات بالمانجا واللوز",
     kcalPerPiece: null,
     kcalPer10g: 54,
     kcalPer100g: 537,
-    price: 0,
+    price: CHOC_PRICE,
     band: "#8A5A2B",
     taste: "شوكولاتة بالحليب مع المانجا المجففة واللوز",
     points: [],
     ingredients: ["شوكولاتة بالحليب", "مانجا مجففة", "لوز"],
-    allergens: ["milk", "treenuts"],
+    allergens: ["milk", "soy", "treenuts"],
     image: null,
+    chocLabel: {
+      image: "/products/nutrition/choc-milk-mango-almond.png",
+      per100: { fatG: 28.2, satFatG: 14.4, sodiumMg: 81, carbG: 57.6, fibreG: 4.3, sugarsG: 48.1, proteinG: 8.5 },
+      ingredientsEn: "Milk chocolate, dried mango, almonds, salt, vanilla.",
+      ingredientsAr: "شوكولاتة بالحليب، مانجا مجففة، لوز، ملح، فانيلا.",
+      containsEn: "Milk, soy, tree nuts (almond).",
+      containsAr: "حليب، صويا، مكسرات (لوز).",
+    },
     nutrition: null,
   },
   {
     slug: "choc-milk-sweet-sour",
     line: "chocolate",
-    comingSoon: true,
+    packG: CHOC_PACK_G,
     nameEn: "Chocolate · Milk Sweet & Sour",
     nameAr: "ملك شوكولات حامض حلو",
     kcalPerPiece: null,
     kcalPer10g: 53,
     kcalPer100g: 535,
-    price: 0,
+    price: CHOC_PRICE,
     band: "#7A4B35",
     taste: "شوكولاتة بالحليب مع الزبيب والعنب المجفف الحامض",
     points: [],
     ingredients: ["شوكولاتة بالحليب", "زبيب", "عنب مجفف حامض"],
-    allergens: ["milk"],
+    allergens: ["milk", "soy"],
     image: null,
+    chocLabel: {
+      image: "/products/nutrition/choc-milk-sweet-sour.png",
+      per100: { fatG: 25.9, satFatG: 16.1, sodiumMg: 70, carbG: 62.0, fibreG: 3.4, sugarsG: 52.5, proteinG: 7.0 },
+      ingredientsEn: "Milk chocolate, raisins, sour dried grapes, salt, vanilla.",
+      ingredientsAr: "شوكولاتة بالحليب، زبيب، عنب مجفف حامض، ملح، فانيلا.",
+      containsEn: "Milk, soy.",
+      containsAr: "حليب، صويا.",
+    },
     nutrition: null,
   },
 ];
