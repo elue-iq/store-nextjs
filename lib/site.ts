@@ -35,7 +35,7 @@ export const site = {
   // delivery on the next order. Off on the live site until switched on; always on test branches.
   // The app gift: free delivery for whoever installs the app and turns on its notifications.
   // Valid `days` from that moment, once per customer, only when ordering from the app.
-  appGift: { enabled: false, code: "ELUEAPP", title: "توصيل مجاني", days: 2 },
+  appGift: { enabled: true, code: "ELUEAPP", title: "توصيل مجاني", days: 2 },
   // Printed on every courier label (note), sent to Telegram, and shown to the customer.
   courierNote: "يرجى التأكد من الطلب عند الاستلام",
   // A customer must review their latest delivered order before ordering again
