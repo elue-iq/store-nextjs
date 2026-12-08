@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.elueiq.app",
+      "sha256_cert_fingerprints": [
+        "E2:FF:98:B0:57:0B:59:BA:4F:3C:88:3C:C6:4C:97:F4:08:CD:6B:91:C1:24:B2:F5:A4:5B:A8:0F:3A:A7:E9:35"
+      ]
+    }
+  }
+]
