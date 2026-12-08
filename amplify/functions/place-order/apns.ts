@@ -2,10 +2,10 @@
 // The phone's token is saved like a web push address: CustomerPush.endpoint = "apns:<token>".
 //
 // The key is a secret read at runtime, like the VAPID key (push.ts): the Amplify secret
-// APNS_KEY (/amplify/shared/<app id>/APNS_KEY) holding JSON
-//   {"keyId":"ABC123DEFG","teamId":"XYZ987TEAM","p8":"-----BEGIN PRIVATE KEY-----\n…"}
-// from Apple Developer → Keys → Apple Push Notifications service. Without it nothing is sent
-// and nothing breaks. Never throws.
+// APNS_KEY (/amplify/shared/<app id>/APNS_KEY) holds the .p8 file from Apple Developer → Keys →
+// Apple Push Notifications service, pasted as it is (line breaks or spaces both work). Its Key ID
+// and the Team ID are not secret: KEY_ID / TEAM_ID below (or JSON {"keyId","teamId","p8"} in the
+// secret). Without the key nothing is sent and nothing breaks. Never throws.
 
 import { connect, constants, type ClientHttp2Session } from "node:http2";
 import { createPrivateKey, sign } from "node:crypto";
@@ -13,6 +13,9 @@ import { GetParameterCommand, SSMClient } from "@aws-sdk/client-ssm";
 import type { PushMessage } from "../../../lib/push";
 
 const BUNDLE_ID = "com.elueiq.app";
+// From Apple Developer: Keys → the APNs key's Key ID; Membership details → Team ID.
+const KEY_ID = "";
+const TEAM_ID = "";
 const HOSTS = { production: "https://api.push.apple.com", sandbox: "https://api.sandbox.push.apple.com" } as const;
 const TIMEOUT_MS = 5000;
 
@@ -27,14 +30,33 @@ async function apnsKey(): Promise<Key | null> {
   if (name) {
     try {
       const r = await new SSMClient({}).send(new GetParameterCommand({ Name: name, WithDecryption: true }));
-      const k = JSON.parse(r.Parameter?.Value ?? "null") as Partial<Key> | null;
-      if (k?.keyId && k.teamId && k.p8) value = { keyId: k.keyId, teamId: k.teamId, p8: k.p8.replace(/\\n/g, "\n") };
+      const raw = (r.Parameter?.Value ?? "").trim();
+      let k: Partial<Key> = {};
+      try {
+        k = raw.startsWith("{") ? (JSON.parse(raw) as Partial<Key>) : { p8: raw };
+      } catch {}
+      const p8 = pem(k.p8 ?? "");
+      const keyId = k.keyId || KEY_ID;
+      const teamId = k.teamId || TEAM_ID;
+      if (p8 && keyId && teamId) value = { keyId, teamId, p8 };
+      else console.error("apns: key incomplete", { p8: Boolean(p8), keyId: Boolean(keyId), teamId: Boolean(teamId) });
     } catch (err) {
       if ((err as { name?: string }).name !== "ParameterNotFound") console.error("apns: key read failed", (err as Error).message);
     }
   }
   keyCache = { value, at: Date.now() };
   return value;
+}
+
+// The .p8 as a proper PEM whatever happened to its line breaks when it was pasted.
+function pem(text: string): string | null {
+  const body = text
+    .replace(/\\n/g, "\n")
+    .replace(/-----(BEGIN|END) PRIVATE KEY-----/g, "")
+    .replace(/[^A-Za-z0-9+/=]/g, "");
+  if (body.length < 100) return null;
+  const lines = body.match(/.{1,64}/g) ?? [];
+  return `-----BEGIN PRIVATE KEY-----\n${lines.join("\n")}\n-----END PRIVATE KEY-----\n`;
 }
 
 // Apple's token for us (a JWT signed with the key), good for an hour; renewed after 50 minutes.
