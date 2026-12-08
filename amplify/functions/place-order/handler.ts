@@ -26,6 +26,7 @@ import { checkDelivery, cleanDelivery } from "../../../lib/validate";
 import { normalizeIraqiMobile } from "../../../lib/phone";
 import { buildOrderMessage, sendToTelegram } from "../../../lib/telegram";
 import { isReviewPhone } from "../../../lib/review-login";
+import { apnsTokenOk, isApnsEndpoint } from "./apns";
 import { newOrderPush, type PushMessage } from "../../../lib/push";
 import { sendPush } from "./push";
 import { eatixConfig, eatixFields, sendOrder, toEatixOrder } from "../../../lib/eatix";
@@ -1145,12 +1146,14 @@ async function appSubscribe(event: {
   const a = event.arguments;
   const visitor = /^[A-Za-z0-9-]{8,64}$/.test(String(a.visitor ?? "")) ? String(a.visitor) : null;
   const endpoint = String(a.endpoint ?? "").trim();
+  // The iPhone app from the App Store saves its APNs token as "apns:<token>" (lib/native-push.ts).
+  const native = isApnsEndpoint(endpoint);
   let host = "";
   try {
     const u = new URL(endpoint);
     host = u.protocol === "https:" ? u.hostname : "";
   } catch {}
-  if (!host || !PUSH_HOST.test(host) || endpoint.length > 1000) throw new Error("bad_endpoint");
+  if (native ? !apnsTokenOk(endpoint.slice("apns:".length)) : !host || !PUSH_HOST.test(host) || endpoint.length > 1000) throw new Error("bad_endpoint");
   const p256dh = String(a.p256dh ?? "").trim().slice(0, 200);
   const authKey = String(a.authKey ?? "").trim().slice(0, 100);
   if (!p256dh || !authKey) throw new Error("bad_keys");

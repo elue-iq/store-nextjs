@@ -6,6 +6,7 @@
 import webpush from "web-push";
 import { GetParameterCommand, SSMClient } from "@aws-sdk/client-ssm";
 import { PUSH_SUBJECT, VAPID_PUBLIC_KEY, type PushMessage } from "../../../lib/push";
+import { isApnsEndpoint, sendApns } from "./apns";
 
 const TIMEOUT_MS = 4000;
 let keyCache: { value: string | null; at: number } | null = null;
@@ -35,7 +36,22 @@ export type PushResult = { sent: number; failed: number; gone: string[]; noKey?:
 
 // Sends one message to every phone. Phones that unsubscribed or reinstalled answer 404/410:
 // their ids come back in `gone`, so the caller removes them.
+// The iPhone app from the App Store ("apns:<token>") goes through Apple instead (apns.ts).
 export async function sendPush(targets: PushTarget[], msg: PushMessage): Promise<PushResult> {
+  const apple = targets.filter((t) => isApnsEndpoint(t.endpoint));
+  const web = targets.filter((t) => !isApnsEndpoint(t.endpoint));
+  const [a, w] = await Promise.all([sendApns(apple, msg), sendWebPush(web, msg)]);
+  return {
+    sent: a.sent + w.sent,
+    failed: a.failed + w.failed,
+    gone: [...a.gone, ...w.gone],
+    // «no key» only when nothing could be sent for lack of a key.
+    noKey: (apple.length ? Boolean(a.noKey) : true) && (web.length ? Boolean(w.noKey) : true) && targets.length > 0 ? true : undefined,
+  };
+}
+
+async function sendWebPush(targets: PushTarget[], msg: PushMessage): Promise<PushResult> {
+  if (!targets.length) return { sent: 0, failed: 0, gone: [] };
   const key = await privateKey();
   if (!key) return { sent: 0, failed: 0, gone: [], noKey: true };
   const options = {

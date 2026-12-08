@@ -74,6 +74,17 @@ for (const fn of [backend.placeOrder, backend.submitReview, backend.customers]) 
 // its own, so the key's name is given here).
 backend.customers.addEnvironment("VAPID_KEY_PARAM", vapidKeyParam);
 
+// The iPhone app from the App Store (mobile/): its notifications go through Apple (APNs) with the
+// secret APNS_KEY (JSON: keyId, teamId, p8), read the same way at runtime (place-order/apns.ts).
+// Until it is set, the iPhone app gets no notifications and nothing else changes.
+const apnsKeyParam = `/amplify/shared/${process.env.AWS_APP_ID ?? "unknown"}/APNS_KEY`;
+for (const fn of [backend.placeOrder, backend.submitReview, backend.customers]) {
+  fn.resources.lambda.addToRolePolicy(
+    new PolicyStatement({ actions: ["ssm:GetParameter"], resources: [`arn:aws:ssm:${Stack.of(fn.resources.lambda).region}:${Stack.of(fn.resources.lambda).account}:parameter${apnsKeyParam}`] }),
+  );
+}
+backend.customers.addEnvironment("APNS_KEY_PARAM", apnsKeyParam);
+
 // customers reads the signed-in customer's WhatsApp number from the login record.
 backend.customers.addEnvironment("USER_POOL_ID", userPool.userPoolId);
 backend.customers.resources.lambda.addToRolePolicy(
