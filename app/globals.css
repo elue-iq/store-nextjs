@@ -7711,3 +7711,11 @@ button.tag-chip {
 .nf-facts--two .nf-facts__row { display: grid; grid-template-columns: minmax(0, 1fr) 76px 76px; gap: 6px; }
 .nf-facts--two .nf-facts__row dd { text-align: left; }
 .nf-facts__row--head { padding-top: 4px; border-top: 0; font-size: 12px; font-weight: 600; color: var(--muted); }
+
+/* Privacy policy */
+.privacy h2 { margin: 1.6rem 0 0.4rem; font-size: 1.15rem; }
+.privacy ul { margin: 0; padding-inline-start: 1.2rem; display: grid; gap: 0.45rem; line-height: 1.8; }
+.privacy p { line-height: 1.8; }
+.privacy__date { color: var(--muted); font-size: 0.9rem; }
+.privacy__en { margin-top: 2.5rem; padding-top: 1.5rem; border-top: 1px solid var(--sand); text-align: left; font-size: 0.92rem; color: var(--muted); }
+.privacy__en h2 { color: var(--ink); }
