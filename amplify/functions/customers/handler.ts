@@ -1,5 +1,5 @@
 import type { AppSyncIdentityCognito } from "aws-lambda";
-import { AdminGetUserCommand, CognitoIdentityProviderClient } from "@aws-sdk/client-cognito-identity-provider";
+import { AdminDeleteUserCommand, AdminGetUserCommand, CognitoIdentityProviderClient } from "@aws-sdk/client-cognito-identity-provider";
 import { Amplify } from "aws-amplify";
 import { generateClient } from "aws-amplify/data";
 import { getAmplifyDataClientConfig } from "@aws-amplify/backend/function/runtime";
@@ -18,6 +18,10 @@ import { sendPush, type PushTarget } from "../place-order/push";
 //   track          site activity, a few actions at a time (signed in or not).
 //   customerAdmin  team: customers with tags, one customer's activity, the team's own tags and
 //                  note, and a notification to every customer with the chosen tags.
+//   deleteMyAccount the customer deletes their account from حسابي (Apple 5.1.1(v), Google Play):
+//                  their record, activity, care answers, saved address, phones for notifications,
+//                  points given by hand and the login itself. Orders stay (accounting), and so
+//                  does the app-gift record (one gift per number).
 // The team's own accounts are never tracked or counted as customers.
 
 const { resourceConfig, libraryOptions } = await getAmplifyDataClientConfig(env);
@@ -549,6 +553,51 @@ async function customerAdmin(event: { identity: unknown; arguments: AdminArgs })
   throw new Error("unknown_action");
 }
 
+// ---- Deleting an account ----------------------------------------------------------
+
+async function deleteMyAccount(event: { identity: unknown }) {
+  const identity = event.identity as Identity;
+  if (!identity?.sub || !identity.username) throw new Error("not_signed_in");
+  if (isTeam(identity)) throw new Error("team_account"); // the team's logins are managed on /admin
+  const phone = await callerPhone(identity);
+  const sub = identity.sub;
+  const done: Record<string, number> = {};
+  const del = async <T,>(what: string, rows: T[], remove: (r: T) => Promise<{ errors?: unknown }>) => {
+    let n = 0;
+    for (const r of rows) {
+      const res = await remove(r);
+      if (res.errors) console.error(`deleteMyAccount: ${what} not deleted`, JSON.stringify(res.errors).slice(0, 300));
+      else n++;
+    }
+    done[what] = n;
+  };
+
+  // Phones that get notifications (by the plain sub field, and by owner for older rows).
+  const pushes = new Map<string, { id: string }>();
+  for (const r of await listAll((nextToken) => client.models.CustomerPush.listCustomerPushByOwnerSub({ ownerSub: sub }, { limit: 100, nextToken }))) pushes.set(r.id, r);
+  for (const r of await listAll((nextToken) => client.models.CustomerPush.listCustomerPushByOwner({ owner: `${sub}::${identity.username}` }, { limit: 100, nextToken }))) pushes.set(r.id, r);
+  await del("pushes", [...pushes.values()], (r) => client.models.CustomerPush.delete({ id: r.id }));
+
+  // Saved delivery details (no index: one small row per customer).
+  const profiles = await listAll((nextToken) => client.models.CustomerProfile.list({ filter: { owner: { contains: sub } }, limit: 1000, nextToken }));
+  await del("profiles", profiles.filter((r) => subOf(r.owner) === sub), (r) => client.models.CustomerProfile.delete({ id: r.id }));
+
+  if (phone) {
+    const events = await listAll((nextToken) => client.models.CustomerEvent.listCustomerEventByPhoneAndAt({ phone }, { limit: 500, nextToken }));
+    await del("events", events, (r) => client.models.CustomerEvent.delete({ id: r.id }));
+    const grants = await listAll((nextToken) => client.models.PointsGrant.listPointsGrantByPhone({ phone }, { limit: 500, nextToken }));
+    await del("points", grants, (r) => client.models.PointsGrant.delete({ id: r.id }));
+    const rec = await getCustomer(phone);
+    if (rec) await del("customer", [rec], () => client.models.Customer.delete({ phone }));
+    phoneCache.delete(sub);
+  }
+
+  // Last: the login itself (signs them out everywhere).
+  await cognito.send(new AdminDeleteUserCommand({ UserPoolId: process.env.USER_POOL_ID, Username: identity.username }));
+  console.log("deleteMyAccount", phone ? `…${phone.slice(-4)}` : "no phone", JSON.stringify(done));
+  return JSON.stringify({ ok: true });
+}
+
 // ---- Entry ----------------------------------------------------------------------
 
 export const handler = async (event: unknown) => {
@@ -559,5 +608,6 @@ export const handler = async (event: unknown) => {
   if (field === "customerCare") return customerCare(event as Parameters<typeof customerCare>[0]);
   if (field === "customerAdmin") return customerAdmin(event as Parameters<typeof customerAdmin>[0]);
   if (field === "appGiftStatus") return appGiftStatus(event as Parameters<typeof appGiftStatus>[0]);
+  if (field === "deleteMyAccount") return deleteMyAccount(event as Parameters<typeof deleteMyAccount>[0]);
   throw new Error("unknown_field");
 };

@@ -77,7 +77,8 @@ backend.customers.addEnvironment("VAPID_KEY_PARAM", vapidKeyParam);
 // customers reads the signed-in customer's WhatsApp number from the login record.
 backend.customers.addEnvironment("USER_POOL_ID", userPool.userPoolId);
 backend.customers.resources.lambda.addToRolePolicy(
-  new PolicyStatement({ actions: ["cognito-idp:AdminGetUser"], resources: [userPool.userPoolArn] }),
+  // AdminDeleteUser: the customer deleting their own account (deleteMyAccount).
+  new PolicyStatement({ actions: ["cognito-idp:AdminGetUser", "cognito-idp:AdminDeleteUser"], resources: [userPool.userPoolArn] }),
 );
 
 // courierApp reads the courier's WhatsApp number from the login record.

@@ -755,6 +755,14 @@ const schema = a
       .authorization((allow) => [allow.authenticated()])
       .handler(a.handler.function(customers)),
 
+    // The customer deletes their own account (حسابي ← حذف الحساب). Required by the App Store and
+    // Google Play. Orders stay for accounting.
+    deleteMyAccount: a
+      .mutation()
+      .returns(a.json())
+      .authorization((allow) => [allow.authenticated()])
+      .handler(a.handler.function(customers)),
+
     // The installed app: its gift clock (starts at its first open; the customer's earliest phone
     // once they are signed in), whether the gift was already used. Signed in or not.
     appGiftStatus: a

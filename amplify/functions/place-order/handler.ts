@@ -25,6 +25,7 @@ import { MAX_WHOLESALE_QTY, priceCart, type CartItem } from "../../../lib/order-
 import { checkDelivery, cleanDelivery } from "../../../lib/validate";
 import { normalizeIraqiMobile } from "../../../lib/phone";
 import { buildOrderMessage, sendToTelegram } from "../../../lib/telegram";
+import { isReviewPhone } from "../../../lib/review-login";
 import { newOrderPush, type PushMessage } from "../../../lib/push";
 import { sendPush } from "./push";
 import { eatixConfig, eatixFields, sendOrder, toEatixOrder } from "../../../lib/eatix";
@@ -860,7 +861,7 @@ const isTestOrder = (o: { source?: string | null }) => /(^|\s|&)test=/.test(o.so
 
 // Purchase → Meta Conversions API, with a time limit (the order is already saved).
 async function reportPurchase(order: OrderRecord, tracking: Tracking, atMs: number): Promise<void> {
-  if (isTestOrder(order)) return;
+  if (isTestOrder(order) || isReviewPhone(order.phone)) return;
   await sendPurchase(
     {
       orderNumber: order.orderNumber,
@@ -895,7 +896,9 @@ async function notifyTeam(order: OrderRecord): Promise<boolean> {
     const price = sold.find((i) => i.slug === l.product.slug)?.price ?? l.product.price;
     return { ...l, subtotal: price * l.qty };
   });
-  const message = buildOrderMessage({
+  // An app reviewer's order (lib/review-login.ts): the team sees it, marked, and nothing else happens.
+  const review = isReviewPhone(order.phone);
+  const built = buildOrderMessage({
     orderNumber: order.orderNumber,
     time: baghdadTime(new Date(order.createdAt)),
     lines,
@@ -935,6 +938,7 @@ async function notifyTeam(order: OrderRecord): Promise<boolean> {
     care: order.care ?? null,
     careAlert: order.careAlert ?? null,
   });
+  const message = review ? `🧪 طلب تجريبي من مراجعة متجر التطبيقات (Apple/Google): لا تجهزوه ولا ترسلوه.\n\n${built}` : built;
   // The dev copy never messages the team's Telegram group.
   const telegramSent = PRODUCTION && site.telegramAlerts ? await sendToTelegram(env.TELEGRAM_BOT_TOKEN, env.TELEGRAM_CHAT_ID, message) : false;
   if (!PRODUCTION) console.log("DEV order, Telegram skipped:\n" + message);
@@ -942,6 +946,10 @@ async function notifyTeam(order: OrderRecord): Promise<boolean> {
 
   // Copy of the order to Eatix (cashier device). Best effort: a failure is
   // recorded on the order (retry on /admin) and never blocks the order.
+  if (review) {
+    await pushing;
+    return telegramSent;
+  }
   try {
     const r = PRODUCTION
       ? await sendOrder(eatixCfg, toEatixOrder(order as Parameters<typeof toEatixOrder>[0]))
