@@ -1,0 +1,153 @@
+// Product pieces: the photo (or a drawn tile for products without one), the price, the
+// «add to cart» button with its quantity, and the product card used in lists.
+
+import { Image } from "expo-image";
+import { Link } from "expo-router";
+import { useState } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { kcalText, kcalUnitAr, type Product } from "@shared/products";
+import { formatIQD } from "@shared/site";
+import { useCart } from "@/lib/cart";
+import { colors, fonts, radius, siteImage, space } from "@/theme";
+import { Button, Logo, T, tap } from "./ui";
+
+export function ProductVisual({ product, height = 180 }: { product: Product; height?: number }) {
+  if (product.image) {
+    return (
+      <Image
+        source={{ uri: siteImage(product.image) }}
+        style={{ width: "100%", height, borderRadius: radius.label, backgroundColor: colors.sand }}
+        contentFit="cover"
+        transition={250}
+        accessibilityLabel={`ÉLUE ${product.nameEn}`}
+      />
+    );
+  }
+  // No photo yet (the chocolate line): a tile in the product's own colour, like the website.
+  return (
+    <View style={[styles.tile, { height, backgroundColor: product.band }]}>
+      <Logo width={64} color={colors.cream} />
+      <Text style={styles.tileName}>{product.nameAr}</Text>
+      <Text style={styles.tileKcal}>
+        {kcalText(product)} kcal{product.kcalPer10g != null ? " / 10 g" : ""}
+      </Text>
+    </View>
+  );
+}
+
+// «38 kcal» with its unit in Arabic underneath.
+export function Kcal({ product, big }: { product: Product; big?: boolean }) {
+  return (
+    <View style={{ alignItems: "flex-start" }}>
+      <Text style={[styles.kcal, big && { fontSize: 34, lineHeight: 42 }]}>{kcalText(product)} kcal</Text>
+      <T v="caption">{kcalUnitAr(product)}</T>
+    </View>
+  );
+}
+
+export function Price({ product, big }: { product: Product; big?: boolean }) {
+  if (product.comingSoon) return <T v="label">قريباً</T>;
+  return (
+    <T v={big ? "title" : "label"} style={{ color: colors.cocoa }}>
+      {formatIQD(product.price)}
+      {product.line === "chocolate" ? " للعبوة" : " للعلبة"}
+    </T>
+  );
+}
+
+export function AddToCart({ product, qty = 1, onAdded }: { product: Product; qty?: number; onAdded?: () => void }) {
+  const cart = useCart();
+  const [added, setAdded] = useState(false);
+  if (product.comingSoon) return null;
+  return (
+    <Button
+      title={added ? "✓ انضافت للسلة" : "أضف إلى السلة"}
+      kind={added ? "quiet" : "primary"}
+      onPress={() => {
+        cart.add(product.slug, qty);
+        setAdded(true);
+        onAdded?.();
+        setTimeout(() => setAdded(false), 1600);
+      }}
+    />
+  );
+}
+
+export function QtyStepper({ value, onChange, min = 1 }: { value: number; onChange: (n: number) => void; min?: number }) {
+  return (
+    <View style={styles.stepper}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="زيادة"
+        hitSlop={8}
+        onPress={() => {
+          tap();
+          onChange(Math.min(20, value + 1));
+        }}
+        style={styles.stepBtn}
+      >
+        <Text style={styles.stepText}>+</Text>
+      </Pressable>
+      <Text style={styles.stepValue}>{value}</Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="نقصان"
+        hitSlop={8}
+        onPress={() => {
+          tap();
+          onChange(Math.max(min, value - 1));
+        }}
+        style={styles.stepBtn}
+      >
+        <Text style={styles.stepText}>−</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+// A product in a list: photo, name, calories, price, «add to cart». Tapping it opens the product.
+export function ProductCard({ product, href }: { product: Product; href: string }) {
+  return (
+    <View style={styles.card}>
+      <Link href={href as never} asChild>
+        <Pressable accessibilityRole="link" accessibilityLabel={`${product.nameAr}: التفاصيل`} onPress={tap}>
+          <ProductVisual product={product} height={170} />
+          <View style={{ marginTop: space.md, gap: 2 }}>
+            <T v="label" lines={2}>
+              {product.nameAr}
+            </T>
+            <Text style={styles.cardKcal}>
+              {kcalText(product)} kcal{product.kcalPer10g != null ? " / 10 g" : ""}
+            </Text>
+            <Price product={product} />
+          </View>
+        </Pressable>
+      </Link>
+      <View style={{ marginTop: space.md }}>
+        <AddToCart product={product} />
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  tile: { width: "100%", borderRadius: radius.label, alignItems: "center", justifyContent: "center", gap: space.sm, padding: space.lg },
+  tileName: { fontFamily: fonts.arSemi, fontSize: 15, lineHeight: 22, color: colors.cream, textAlign: "center" },
+  tileKcal: { fontFamily: fonts.display, fontSize: 14, color: colors.cream, writingDirection: "ltr" },
+  kcal: { fontFamily: fonts.displayMedium, fontSize: 22, lineHeight: 28, color: colors.ink, writingDirection: "ltr" },
+  card: { flex: 1, gap: 0 },
+  cardKcal: { fontFamily: fonts.display, fontSize: 14, color: colors.muted, writingDirection: "ltr" },
+  stepper: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: colors.cocoa,
+    borderRadius: radius.control,
+    height: 44,
+    paddingHorizontal: space.sm,
+    gap: space.sm,
+  },
+  stepBtn: { width: 32, height: 32, alignItems: "center", justifyContent: "center" },
+  stepText: { fontSize: 22, color: colors.cocoa, fontFamily: fonts.ar },
+  stepValue: { minWidth: 24, textAlign: "center", fontSize: 17, color: colors.ink, fontFamily: fonts.arSemi },
+});
