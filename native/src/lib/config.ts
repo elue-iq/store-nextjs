@@ -2,6 +2,7 @@
 // backend; «ÉLUE Beta» (TestFlight) and Expo Go use the test site's. Set in app.config.ts
 // (extra.stage) from the build profile. These values are public: the website ships them too.
 
+import * as Application from "expo-application";
 import Constants from "expo-constants";
 
 type Backend = { stage: "live" | "test"; graphql: string; apiKey: string; userPoolId: string; clientId: string; region: string };
@@ -25,6 +26,10 @@ const BACKENDS: Record<"live" | "test", Backend> = {
   },
 };
 
-const stage = (Constants.expoConfig?.extra as { stage?: string } | undefined)?.stage === "live" ? "live" : "test";
+// The App Store app's own bundle id decides it (safe however the app was built: Xcode or EAS);
+// the build setting is only a fallback (web preview).
+const bundle = Application.applicationId;
+const stage =
+  bundle === "com.elueiq.app" ? "live" : bundle ? "test" : (Constants.expoConfig?.extra as { stage?: string } | undefined)?.stage === "live" ? "live" : "test";
 export const backend = BACKENDS[stage];
 export const isTestBackend = backend.stage === "test";

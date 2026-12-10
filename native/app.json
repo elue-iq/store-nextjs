@@ -9,7 +9,7 @@
     "userInterfaceStyle": "light",
     "ios": {
       "bundleIdentifier": "com.elueiq.app",
-      "buildNumber": "10",
+      "buildNumber": "11",
       "supportsTablet": false,
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
@@ -45,7 +45,8 @@
             ]
           }
         ]
-      }
+      },
+      "appleTeamId": "P7QC45R9LQ"
     },
     "android": {
       "adaptiveIcon": {
