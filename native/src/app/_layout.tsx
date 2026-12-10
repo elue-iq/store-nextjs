@@ -9,6 +9,7 @@ import { router } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { View } from "react-native";
+import { NotifyAsk } from "@/components/NotifyAsk";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { CartProvider, useCart } from "@/lib/cart";
 import { appGiftStatus } from "@/lib/orders";
@@ -38,6 +39,7 @@ export default function RootLayout() {
     <AuthProvider>
     <CartProvider>
       <AppEffects />
+      <NotifyAsk />
       {/* Right-to-left everywhere (also in Expo Go, which ignores the app's RTL setting). */}
       <View style={{ flex: 1, direction: "rtl", backgroundColor: colors.cream }}>
         <StatusBar style="dark" />
