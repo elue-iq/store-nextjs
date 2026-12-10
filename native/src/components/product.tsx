@@ -3,22 +3,24 @@
 
 import { Image } from "expo-image";
 import { Link } from "expo-router";
-import { useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { kcalText, kcalUnitAr, type Product } from "@shared/products";
 import { formatIQD } from "@shared/site";
-import { useCart } from "@/lib/cart";
+import { useCartActions } from "@/lib/cart";
 import { colors, fonts, radius, siteImage, space } from "@/theme";
 import { Button, Logo, T, tap } from "./ui";
 
-export function ProductVisual({ product, height = 180 }: { product: Product; height?: number }) {
+export const ProductVisual = memo(function ProductVisual({ product, height = 180 }: { product: Product; height?: number }) {
   if (product.image) {
     return (
       <Image
         source={{ uri: siteImage(product.image) }}
         style={{ width: "100%", height, borderRadius: radius.label, backgroundColor: colors.sand }}
         contentFit="cover"
-        transition={250}
+        transition={150}
+        cachePolicy="memory-disk"
+        recyclingKey={product.slug}
         accessibilityLabel={`ÉLUE ${product.nameEn}`}
       />
     );
@@ -33,7 +35,7 @@ export function ProductVisual({ product, height = 180 }: { product: Product; hei
       </Text>
     </View>
   );
-}
+});
 
 // «38 kcal» with its unit in Arabic underneath.
 export function Kcal({ product, big }: { product: Product; big?: boolean }) {
@@ -55,23 +57,27 @@ export function Price({ product, big }: { product: Product; big?: boolean }) {
   );
 }
 
-export function AddToCart({ product, qty = 1, onAdded }: { product: Product; qty?: number; onAdded?: () => void }) {
-  const cart = useCart();
+export const AddToCart = memo(function AddToCart({ product, qty = 1, onAdded }: { product: Product; qty?: number; onAdded?: () => void }) {
+  const { add } = useCartActions();
   const [added, setAdded] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => void (timer.current && clearTimeout(timer.current)), []);
   if (product.comingSoon) return null;
   return (
     <Button
       title={added ? "✓ انضافت للسلة" : "أضف إلى السلة"}
       kind={added ? "quiet" : "primary"}
       onPress={() => {
-        cart.add(product.slug, qty);
+        tap();
+        add(product.slug, qty);
         setAdded(true);
         onAdded?.();
-        setTimeout(() => setAdded(false), 1600);
+        if (timer.current) clearTimeout(timer.current);
+        timer.current = setTimeout(() => setAdded(false), 1400);
       }}
     />
   );
-}
+});
 
 export function QtyStepper({ value, onChange, min = 1 }: { value: number; onChange: (n: number) => void; min?: number }) {
   return (
@@ -106,7 +112,7 @@ export function QtyStepper({ value, onChange, min = 1 }: { value: number; onChan
 }
 
 // A product in a list: photo, name, calories, price, «add to cart». Tapping it opens the product.
-export function ProductCard({ product, href }: { product: Product; href: string }) {
+export const ProductCard = memo(function ProductCard({ product, href }: { product: Product; href: string }) {
   return (
     <View style={styles.card}>
       <Link href={href as never} asChild>
@@ -128,7 +134,7 @@ export function ProductCard({ product, href }: { product: Product; href: string 
       </View>
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   tile: { width: "100%", borderRadius: radius.label, alignItems: "center", justifyContent: "center", gap: space.sm, padding: space.lg },
