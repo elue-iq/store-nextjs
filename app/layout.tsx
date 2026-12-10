@@ -50,6 +50,9 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: "#F5EFE6",
+  // The iPhone app (mobile/) draws the page under the clock and battery: "cover" lets the page
+  // know how much room the notch takes (env(safe-area-inset-top)), and the header leaves it free.
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

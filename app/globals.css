@@ -178,6 +178,7 @@ p {
   position: sticky;
   top: 0;
   z-index: 10;
+  padding-top: env(safe-area-inset-top, 0px); /* under the notch in the iPhone app */
   background: color-mix(in srgb, var(--cream) 92%, transparent);
   backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--sand);
