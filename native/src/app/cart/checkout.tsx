@@ -1,8 +1,8 @@
 // «إتمام الطلب»: sign in, the delivery details (saved for next time), Baghdad's delivery period,
 // the server's price, then the order. Payment: cash to the driver on delivery (no in-app payment).
 
-import { router, Stack } from "expo-router";
-import { useEffect, useRef, useState } from "react";
+import { router, Stack, useFocusEffect } from "expo-router";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from "react-native";
 import { DELIVERY_SLOTS, slotDateOptions, type SlotKey } from "@shared/delivery-slot";
 import { PROVINCES } from "@shared/iraq";
@@ -53,13 +53,16 @@ export default function Checkout() {
   const inBaghdad = province === site.baghdadWindow.province;
   const scroll = useRef<ScrollViewInstance>(null);
 
-  // Signed in: the saved details, and whether an order is still being handled.
+  // Signed in: the saved details (once), and whether an order is still being handled (each time
+  // the screen is shown: the team may have just confirmed, delivered or cancelled it).
+  const [checked, setChecked] = useState(false);
   useEffect(() => {
     if (!signedIn || auth.isAdmin) return;
     let live = true;
     setLoading(true);
-    Promise.all([loadProfile().catch(() => null), myOrders(auth.owner).catch(() => [])])
-      .then(([p, orders]) => {
+    loadProfile()
+      .catch(() => null)
+      .then((p) => {
         if (!live) return;
         setProfile(p);
         if (p) {
@@ -68,13 +71,21 @@ export default function Checkout() {
           setArea(p.area);
           setAddress(p.address);
         }
-        setOpenOrder(orders.find((o) => OPEN.includes(o.status))?.orderNumber ?? null);
       })
       .finally(() => live && setLoading(false));
     return () => {
       live = false;
     };
   }, [signedIn, auth.isAdmin, auth.owner]);
+
+  const checkOpen = useCallback(() => {
+    if (!signedIn || auth.isAdmin) return;
+    myOrders(auth.owner)
+      .then((orders) => setOpenOrder(orders.find((o) => OPEN.includes(o.status))?.orderNumber ?? null))
+      .catch(() => {})
+      .finally(() => setChecked(true));
+  }, [signedIn, auth.isAdmin, auth.owner]);
+  useFocusEffect(checkOpen);
 
   // The server's price (delivery, the app's free delivery on the first order).
   const key = JSON.stringify([items, signedIn]);
@@ -164,7 +175,7 @@ export default function Checkout() {
               هذا حساب فريق ÉLUE. الطلبات للزبائن تنضاف من لوحة الإدارة.
             </T>
           </Card>
-        ) : loading ? (
+        ) : loading || !checked ? (
           <ActivityIndicator color={colors.terracotta} style={{ marginTop: space.xxl }} />
         ) : openOrder ? (
           <Card style={{ gap: space.sm }}>
@@ -175,6 +186,7 @@ export default function Checkout() {
               {"⁩"} بعده ما وصل. تكدرون تطلبون طلب جديد بعد ما يوصل، وإذا تريدون تضيفون عليه راسلونا على واتساب.
             </T>
             <Button title="شوفوا طلباتي" onPress={() => router.navigate({ pathname: "/account", params: { order: openOrder } })} style={{ marginTop: space.sm }} />
+            <Button title="تحديث" kind="quiet" onPress={checkOpen} />
           </Card>
         ) : (
           <View style={{ gap: space.lg }}>
