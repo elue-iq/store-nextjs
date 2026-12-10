@@ -14,8 +14,8 @@ import type { PushMessage } from "../../../lib/push";
 
 const BUNDLE_ID = "com.elueiq.app";
 // From Apple Developer: Keys → the APNs key's Key ID; Membership details → Team ID.
-const KEY_ID = "";
-const TEAM_ID = "";
+const KEY_ID = "MJ497BVMSR";
+const TEAM_ID = "P7QC45R9LQ";
 const HOSTS = { production: "https://api.push.apple.com", sandbox: "https://api.sandbox.push.apple.com" } as const;
 const TIMEOUT_MS = 5000;
 
