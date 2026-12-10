@@ -9,21 +9,18 @@ public struct CapacitorView: UIViewControllerRepresentable {
     public func updateUIViewController(_ vc: CAPBridgeViewController, context: Context) {}
 }
 
-// Which site the app opens.
-// - Run from Xcode (Debug: simulator or a phone on the cable): the TEST site, so changes can be
-//   checked in the app before they go live.
-// - Archive for TestFlight / the App Store (Release): the live site, elue-iq.com.
+// Which site the app opens, set per build in Xcode (build setting ELUE_SITE → Info.plist ELUESite):
+// - Debug (Run from Xcode) and Beta (scheme «ÉLUE Beta», TestFlight for the team): the TEST site,
+//   as the app «ÉLUE Beta» (com.elueiq.app.beta), so it sits next to the real app on a phone.
+// - Release (scheme «App», the App Store): empty, so the live site from capacitor.config.json.
 final class ELUEBridgeViewController: CAPBridgeViewController {
-    static let testSite = "https://dev.dqa1y51n2g520.amplifyapp.com"
-
     override func instanceDescriptor() -> InstanceDescriptor {
         let descriptor = super.instanceDescriptor()
-        #if DEBUG
-        descriptor.serverURL = Self.testSite
-        if let host = URL(string: Self.testSite)?.host {
+        if let site = Bundle.main.object(forInfoDictionaryKey: "ELUESite") as? String,
+           !site.isEmpty, let url = URL(string: site), let host = url.host {
+            descriptor.serverURL = site
             descriptor.allowedNavigationHostnames = descriptor.allowedNavigationHostnames + [host]
         }
-        #endif
         return descriptor
     }
 }

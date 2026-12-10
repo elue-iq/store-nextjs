@@ -4,7 +4,16 @@ A native shell (Capacitor 9) that opens https://elue-iq.com full screen, with th
 notifications (APNs). The site itself is the app: changes to the site show in the app at once,
 with no new App Store version.
 
-- Bundle id: `com.elueiq.app` · name: ÉLUE · iPhone only · portrait · Arabic
+- Two apps from one project (build setting `ELUE_SITE` → Info.plist `ELUESite`):
+
+  | Scheme | Builds | App | Opens |
+  |---|---|---|---|
+  | **App** | Run = Debug, Archive = Release | ÉLUE `com.elueiq.app` (App Store) | elue-iq.com |
+  | **ELUE Beta** | Run = Debug, Archive = Beta | ÉLUE Beta `com.elueiq.app.beta` (TestFlight, team only) | the test site |
+
+  Run from Xcode (Debug) is always ÉLUE Beta on the test site. The server sends notifications to
+  `com.elueiq.app` from the live site and to `com.elueiq.app.beta` from the test site.
+- iPhone only · portrait · Arabic
 - No internet: `www/offline.html` (copied to `ios/App/App/public/`)
 - The site knows it runs here from `window.Capacitor` and the user agent `ELUEApp/1`
   (lib/native-push.ts). Notifications: the token is saved as `apns:<token>`; the server sends
@@ -12,10 +21,13 @@ with no new App Store version.
 
 ## Build and upload (on the Mac, Xcode 26 or later)
 
-1. Open `mobile/ios/App/App.xcodeproj` in Xcode (nothing to install first: the Capacitor packages
-   are in `ios/vendor`).
-2. Click **App** (blue icon, top left) → **Signing & Capabilities** → **Team**: choose your team.
-3. Menu **Product → Archive**. When it finishes, **Distribute App → App Store Connect → Upload**.
+1. Xcode → **Clone Git Repository** → `elue-iq/store-nextjs`, then open
+   `mobile/ios/App/App.xcodeproj` (nothing to install: the Capacitor packages are in `ios/vendor`).
+   The team (P7QC45R9LQ) is already set.
+2. Choose the scheme (**App** for the App Store, **ELUE Beta** for the team) → **Product → Archive**
+   → **Distribute App → App Store Connect → Upload**.
+3. Automatic: Xcode → **Integrate → Create Workflow** (Xcode Cloud): ELUE Beta on every push to
+   `dev`, App on every push to `amplify`, both to TestFlight.
 
 Next version: raise **Version** (or **Build**) in the App target's General tab before Archive.
 

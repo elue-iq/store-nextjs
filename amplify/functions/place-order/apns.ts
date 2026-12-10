@@ -12,7 +12,9 @@ import { createPrivateKey, sign } from "node:crypto";
 import { GetParameterCommand, SSMClient } from "@aws-sdk/client-ssm";
 import type { PushMessage } from "../../../lib/push";
 
-const BUNDLE_ID = "com.elueiq.app";
+// The live site (branch amplify) serves the App Store app; the test site serves «ÉLUE Beta»
+// (TestFlight, and Xcode runs): a separate app, so Apple needs its own bundle id as the topic.
+const BUNDLE_ID = process.env.STAGE === "amplify" ? "com.elueiq.app" : "com.elueiq.app.beta";
 // From Apple Developer: Keys → the APNs key's Key ID; Membership details → Team ID.
 const KEY_ID = "MJ497BVMSR";
 const TEAM_ID = "P7QC45R9LQ";

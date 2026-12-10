@@ -9,7 +9,9 @@
 		<string>ar</string>
 	</array>
 	<key>CFBundleDisplayName</key>
-	<string>ÉLUE</string>
+	<string>$(ELUE_APP_NAME)</string>
+	<key>ELUESite</key>
+	<string>$(ELUE_SITE)</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
