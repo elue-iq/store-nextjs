@@ -97,7 +97,11 @@
       "reactCompiler": true
     },
     "extra": {
-      "stage": "test"
-    }
+      "stage": "test",
+      "eas": {
+        "projectId": "2830d7d0-e20d-463b-9bfb-871f19f9f7a7"
+      }
+    },
+    "owner": "elue.iq"
   }
 }
