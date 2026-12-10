@@ -155,7 +155,10 @@ export async function sendApns(targets: ApnsTarget[], msg: PushMessage): Promise
         }
         let r = await post(session("production"), token, jwt, body, msg.tag);
         if (!r.ok && r.reason === "BadDeviceToken") r = await post(session("sandbox"), token, jwt, body, msg.tag);
-        if (r.ok) out.sent++;
+        if (r.ok) {
+          out.sent++;
+          console.log("apns sent", BUNDLE_ID, token.slice(0, 8));
+        }
         else if (r.gone || r.reason === "BadDeviceToken") out.gone.push(t.id); // refused by both servers
         else {
           out.failed++;

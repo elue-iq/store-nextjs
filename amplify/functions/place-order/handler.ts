@@ -1014,6 +1014,7 @@ async function pushToCustomer(order: OrderRecord) {
       url: `/account?order=${encodeURIComponent(order.orderNumber)}`,
       tag: `order-${order.orderNumber}`,
     });
+    console.log("order push to customer", order.orderNumber, JSON.stringify({ phones: targets.length, sent: r.sent, failed: r.failed, gone: r.gone.length }));
     await Promise.all(r.gone.map((id) => client.models.CustomerPush.delete({ id }).catch(() => null)));
   } catch (err) {
     console.error("push to customer crashed", (err as Error).message);
