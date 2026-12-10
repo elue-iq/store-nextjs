@@ -8,7 +8,7 @@
     "allowNavigation": ["elue-iq.com", "*.elue-iq.com", "*.qi.iq"]
   },
   "ios": {
-    "contentInset": "never",
+    "contentInset": "always",
     "backgroundColor": "#F5EFE6",
     "appendUserAgent": "ELUEApp/1",
     "allowsLinkPreview": false

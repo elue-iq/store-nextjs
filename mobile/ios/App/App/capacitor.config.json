@@ -12,7 +12,7 @@
 		]
 	},
 	"ios": {
-		"contentInset": "never",
+		"contentInset": "always",
 		"backgroundColor": "#F5EFE6",
 		"appendUserAgent": "ELUEApp/1",
 		"allowsLinkPreview": false
