@@ -10,6 +10,7 @@ import { formatIraqiMobile } from "@shared/phone";
 import { formatIQD, site } from "@shared/site";
 import { Login } from "@/components/Login";
 import { Button, Card, Divider, T, tap } from "@/components/ui";
+import { ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { deleteMyAccount, myOrders, OPEN, STATUS_AR, type Order } from "@/lib/orders";
 import { pushState, turnOff, turnOn, type PushState } from "@/lib/push";
@@ -22,6 +23,7 @@ export default function Account() {
   const [failed, setFailed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [all, setAll] = useState(false);
   const signedIn = auth.status === "signedIn";
 
   const load = useCallback(async () => {
@@ -89,10 +91,18 @@ export default function Account() {
               <Button title="شوفوا النكهات" onPress={() => router.navigate("/flavors")} />
             </Card>
           ) : (
-            orders.map((o) => <OrderCard key={o.id} order={o} open={openId === o.orderNumber} onToggle={() => setOpenId(openId === o.orderNumber ? null : o.orderNumber)} />)
+            <>
+              {(all ? orders : orders.slice(0, 3)).map((o) => (
+                <OrderCard key={o.id} order={o} open={openId === o.orderNumber} onToggle={() => setOpenId(openId === o.orderNumber ? null : o.orderNumber)} />
+              ))}
+              {orders.length > 3 ? (
+                <Button title={all ? "أقل" : `كل الطلبات (${orders.length})`} kind="quiet" onPress={() => setAll(!all)} />
+              ) : null}
+            </>
           )}
 
           <Notifications signedIn />
+          <AccountActions />
         </View>
       )}
 
@@ -103,7 +113,6 @@ export default function Account() {
         <Button title="سياسة الخصوصية" kind="quiet" onPress={() => WebBrowser.openBrowserAsync(`${SITE}/privacy`)} />
       </View>
 
-      {signedIn ? <AccountActions /> : null}
     </ScrollView>
   );
 }
@@ -237,8 +246,9 @@ function AccountActions() {
             await deleteMyAccount();
             await auth.signOut().catch(() => undefined);
             Alert.alert("انحذف حسابكم", "شكراً لأنكم جرّبتوا ÉLUE.");
-          } catch {
-            Alert.alert("ما زبطت", "ما كدرنا نحذف الحساب هسه. جرّبوا مرة ثانية.");
+          } catch (err) {
+            if (err instanceof ApiError && err.code === "team_account") Alert.alert("حساب الفريق", "حسابات فريق ÉLUE تنحذف من لوحة الإدارة.");
+            else Alert.alert("ما زبطت", "ما كدرنا نحذف الحساب هسه. تأكدوا من الإنترنت وجرّبوا مرة ثانية.");
           } finally {
             setBusy(false);
           }
@@ -248,14 +258,22 @@ function AccountActions() {
   }
 
   return (
-    <View style={{ marginTop: space.xxl, gap: space.md }}>
+    <Card style={{ gap: space.md }}>
+      <T v="title">الحساب</T>
       <Button title="تسجيل الخروج" kind="quiet" onPress={() => void auth.signOut()} disabled={busy} />
-      <Pressable accessibilityRole="button" onPress={askDelete} disabled={busy} style={{ alignItems: "center", padding: space.md }}>
-        <T v="small" style={{ color: colors.error }}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="حذف الحساب"
+        onPress={askDelete}
+        disabled={busy}
+        style={({ pressed }) => [styles.danger, pressed && { opacity: 0.7 }]}
+      >
+        <T v="label" style={{ color: colors.error }}>
           {busy ? "لحظة…" : "حذف الحساب"}
         </T>
       </Pressable>
-    </View>
+      <T v="caption">يمسح حسابكم ومعلوماتكم من ÉLUE نهائياً.</T>
+    </Card>
   );
 }
 
@@ -263,5 +281,6 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.cream, direction: "rtl" },
   content: { padding: space.lg, paddingBottom: space.xxxl },
   row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.md },
+  danger: { minHeight: 50, borderRadius: 999, borderWidth: 1, borderColor: colors.error, alignItems: "center", justifyContent: "center" },
   status: { paddingHorizontal: space.sm, paddingVertical: 2, borderRadius: 999 },
 });

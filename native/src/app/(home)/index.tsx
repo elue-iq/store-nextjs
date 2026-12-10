@@ -16,8 +16,10 @@ export default function Home() {
   const onSale = (list: typeof truffles) => list.filter((p) => !p.comingSoon);
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={{ paddingBottom: space.xxxl }}>
-      <View style={[styles.top, { paddingTop: insets.top + space.sm }]}>
+    <View style={{ flex: 1, backgroundColor: colors.cream }}>
+    {/* «automatic»: starts below the clock and ends above the tab bar. */}
+    <ScrollView style={styles.screen} contentContainerStyle={{ paddingBottom: space.xxxl }} contentInsetAdjustmentBehavior="automatic">
+      <View style={[styles.top, { paddingTop: space.sm }]}>
         <Logo width={92} />
       </View>
 
@@ -97,6 +99,9 @@ export default function Home() {
         ))}
       </Section>
     </ScrollView>
+    {/* Cream behind the clock and battery, so the page never scrolls under them. */}
+    <View pointerEvents="none" style={[styles.statusCover, { height: insets.top }]} />
+    </View>
   );
 }
 
@@ -123,6 +128,7 @@ function Grid({ items }: { items: typeof truffles }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.cream, direction: "rtl" },
+  statusCover: { position: "absolute", top: 0, left: 0, right: 0, backgroundColor: colors.cream },
   top: { alignItems: "center", paddingBottom: space.md, backgroundColor: colors.cream },
   heroImg: { width: "100%", height: 300, backgroundColor: colors.hero },
   hero: { backgroundColor: colors.hero, padding: space.xl, paddingBottom: space.xxl },

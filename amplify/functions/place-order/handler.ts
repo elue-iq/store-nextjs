@@ -795,7 +795,9 @@ async function placeOrderHandler(event: PlaceOrderEvent) {
   const lockedOwner = forCustomer ? null : owner;
   if (lockedOwner && !(await lockCustomer(lockedOwner))) throw new Error("busy");
   try {
-    if (lockedOwner) await checkCustomerLimits(lockedOwner, isTeam);
+    // Apple's and Google's reviewers (lib/review-login.ts) may order more than once while testing:
+    // their orders are test orders that nobody prepares, so the limits don't apply to them.
+    if (lockedOwner && !isReviewPhone(phone)) await checkCustomerLimits(lockedOwner, isTeam);
     return await saveAndNotify();
   } finally {
     if (lockedOwner) await unlockCustomer(lockedOwner);

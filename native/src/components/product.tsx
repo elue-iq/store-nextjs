@@ -120,6 +120,7 @@ export function QtyStepper({ value, onChange, min = 1 }: { value: number; onChan
 }
 
 // A product in a list: photo, name, calories, price, «add to cart». Tapping it opens the product.
+// Names get two lines of room and the button sits at the bottom, so cards side by side line up.
 export const ProductCard = memo(function ProductCard({ product, href }: { product: Product; href: string }) {
   return (
     <View style={styles.card}>
@@ -127,7 +128,7 @@ export const ProductCard = memo(function ProductCard({ product, href }: { produc
         <Pressable accessibilityRole="link" accessibilityLabel={`${product.nameAr}: التفاصيل`} onPress={tap}>
           <ProductVisual product={product} height={170} />
           <View style={{ marginTop: space.md, gap: 2 }}>
-            <T v="label" lines={2}>
+            <T v="label" lines={2} style={styles.cardName}>
               {product.nameAr}
             </T>
             <Text style={styles.cardKcal}>
@@ -137,9 +138,8 @@ export const ProductCard = memo(function ProductCard({ product, href }: { produc
           </View>
         </Pressable>
       </Link>
-      <View style={{ marginTop: space.md }}>
-        <AddToCart product={product} />
-      </View>
+      <View style={{ flex: 1, minHeight: space.md }} />
+      <AddToCart product={product} />
     </View>
   );
 });
@@ -149,7 +149,8 @@ const styles = StyleSheet.create({
   tileName: { fontFamily: fonts.arSemi, fontSize: 15, lineHeight: 22, color: colors.cream, textAlign: "center" },
   tileKcal: { fontFamily: fonts.display, fontSize: 14, color: colors.cream, writingDirection: "ltr" },
   kcal: { fontFamily: fonts.displayMedium, fontSize: 22, lineHeight: 28, color: colors.ink, writingDirection: "ltr" },
-  card: { flex: 1, gap: 0 },
+  card: { flex: 1 },
+  cardName: { minHeight: 44 },
   cardKcal: { fontFamily: fonts.display, fontSize: 14, color: colors.muted, writingDirection: "ltr" },
   stepper: {
     flexDirection: "row",
