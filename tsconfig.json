@@ -38,6 +38,7 @@
     "node_modules",
     "amplify/**/handler.ts",
     "amplify/backend.ts",
-    ".amplify"
+    ".amplify",
+    "mobile"
   ]
 }

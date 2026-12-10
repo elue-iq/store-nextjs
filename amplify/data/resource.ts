@@ -203,12 +203,19 @@ const schema = a
     // A customer's review of a delivered order: one per order (the order number is the key,
     // so a second one is refused). Shown to everyone exactly as written: nobody (not even the
     // team) can edit or delete it from the app. Created only by submitReview.
+    // The one exception (Apple, guideline 1.2: user content needs reporting and moderation):
+    // anyone can report a review (reviewAction "report"), and the team can hide an abusive
+    // COMMENT ("hide"): the stars stay, the comment moves to hiddenComment (team only) and the
+    // page says a comment was hidden. "show" puts it back exactly as it was.
     Review: a
       .model({
         orderNumber: a.string().required(),
         delivery: a.integer().required(), // 1–5
         taste: a.integer().required(), // 1–5
         comment: a.string(),
+        commentHidden: a.boolean(),
+        hiddenComment: a.string().authorization((allow) => [allow.group("ADMINS")]),
+        reportedAt: a.datetime().authorization((allow) => [allow.group("ADMINS")]),
         firstName: a.string().required(),
         flavors: a.string().array(),
         jars: a.integer(),
@@ -680,6 +687,14 @@ const schema = a
       .authorization((allow) => [allow.authenticated()])
       .handler(a.handler.function(submitReview)),
 
+    // A review: "report" (anyone: alerts the team), "hide" / "show" its comment (team only).
+    reviewAction: a
+      .mutation()
+      .arguments({ action: a.string().required(), orderNumber: a.string().required(), reason: a.string() })
+      .returns(a.json())
+      .authorization((allow) => [allow.publicApiKey(), allow.authenticated()])
+      .handler(a.handler.function(submitReview)),
+
     // The local courier's app (/courier): their orders, and in delivery / delivered. Checked on the
     // server: the caller's WhatsApp number must belong to an active courier, and the order to them.
     courierApp: a
@@ -751,6 +766,14 @@ const schema = a
     customerCare: a
       .mutation()
       .arguments({ allergies: a.string().array(), diabetes: a.boolean() })
+      .returns(a.json())
+      .authorization((allow) => [allow.authenticated()])
+      .handler(a.handler.function(customers)),
+
+    // The customer deletes their own account (حسابي ← حذف الحساب). Required by the App Store and
+    // Google Play. Orders stay for accounting.
+    deleteMyAccount: a
+      .mutation()
       .returns(a.json())
       .authorization((allow) => [allow.authenticated()])
       .handler(a.handler.function(customers)),

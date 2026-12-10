@@ -178,6 +178,7 @@ p {
   position: sticky;
   top: 0;
   z-index: 10;
+  padding-top: env(safe-area-inset-top, 0px); /* under the notch in the iPhone app */
   background: color-mix(in srgb, var(--cream) 92%, transparent);
   backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--sand);
@@ -2951,7 +2952,7 @@ body:has(.admin-app) .site-footer {
 
 /* Dev copy marker (never shown on the live site). */
 .stage-banner {
-  padding: 0.35rem var(--gutter);
+  padding: calc(env(safe-area-inset-top, 0px) + 0.35rem) var(--gutter) 0.35rem;
   background: var(--ink);
   color: var(--cream);
   font-size: 0.8rem;
@@ -7004,6 +7005,12 @@ button:not(:disabled):active,
   font-size: 0.92rem;
 }
 
+/* The App Store app: the small line under the notifications question (how to turn them off). */
+.app-welcome__fine {
+  font-size: 0.85rem;
+  opacity: 0.7;
+}
+
 @keyframes app-welcome-fade {
   from {
     opacity: 0;
@@ -7711,3 +7718,47 @@ button.tag-chip {
 .nf-facts--two .nf-facts__row { display: grid; grid-template-columns: minmax(0, 1fr) 76px 76px; gap: 6px; }
 .nf-facts--two .nf-facts__row dd { text-align: left; }
 .nf-facts__row--head { padding-top: 4px; border-top: 0; font-size: 12px; font-weight: 600; color: var(--muted); }
+
+/* Privacy policy */
+.privacy h2 { margin: 1.6rem 0 0.4rem; font-size: 1.15rem; }
+.privacy ul { margin: 0; padding-inline-start: 1.2rem; display: grid; gap: 0.45rem; line-height: 1.8; }
+.privacy p { line-height: 1.8; }
+.privacy__date { color: var(--muted); font-size: 0.9rem; }
+.privacy__en { margin-top: 2.5rem; padding-top: 1.5rem; border-top: 1px solid var(--sand); text-align: left; font-size: 0.92rem; color: var(--muted); }
+.privacy__en h2 { color: var(--ink); }
+
+/* حسابي ← حذف الحساب (App Store / Google Play require it) */
+.delete-account__open { display: block; margin: 2rem auto 0; color: var(--muted); font-size: 0.9rem; }
+.delete-account__confirm { background: #a23b2a; border-color: #a23b2a; }
+
+/* Test site: the banner above takes the notch space, so the header doesn't add it again. */
+body:has(.stage-banner) .site-header {
+  padding-top: 0;
+}
+
+/* The App Store app: its native tab bar has النكهات، السلة and حسابي (components/NativeAppBridge). */
+.native-app .site-header__nav {
+  display: none;
+}
+
+/* A review's comment hidden as abusive, and the report link (components/ReviewsView). */
+.reviews__hidden {
+  font-size: 0.9rem;
+  opacity: 0.7;
+  font-style: italic;
+}
+.reviews__report {
+  font-size: 0.8rem;
+  opacity: 0.6;
+  margin-top: 0.4rem;
+}
+.reviews__reported {
+  font-size: 0.85rem;
+  opacity: 0.75;
+  margin-top: 0.4rem;
+}
+
+/* «النكهات» (tab bar, header link): the heading stays visible under the sticky header. */
+#flavors {
+  scroll-margin-top: 5.5rem;
+}

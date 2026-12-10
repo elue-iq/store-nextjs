@@ -2,6 +2,7 @@ import type { CreateAuthChallengeTriggerHandler } from "aws-lambda";
 import { randomInt } from "node:crypto";
 import { env } from "$amplify/env/create-auth-challenge";
 import { allowNewCode } from "../limits";
+import { isReviewPhone, REVIEW_LOGIN } from "../../../lib/review-login";
 
 // Creates the 4-digit code and sends it on WhatsApp through OTPIQ.
 // On a retry (wrong code) the same code is reused, so the customer isn't
@@ -42,8 +43,11 @@ export const handler: CreateAuthChallengeTriggerHandler = async (event) => {
     .find((m) => m.startsWith("CODE-"));
 
   let code: string;
+  const phoneDigits = (event.request.userAttributes.phone_number ?? "").replace(/^\+/, "");
   if (previous) {
     code = previous.slice("CODE-".length);
+  } else if (isReviewPhone(phoneDigits)) {
+    code = REVIEW_LOGIN.code; // App Store / Google Play reviewers (lib/review-login.ts): no WhatsApp
   } else {
     code = String(randomInt(0, 10 ** CODE_LENGTH)).padStart(CODE_LENGTH, "0");
     const phone = (event.request.userAttributes.phone_number ?? "").replace(/^\+/, "");

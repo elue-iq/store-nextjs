@@ -10,6 +10,7 @@ import { ToastProvider } from "@/components/Toast";
 import { AuthProvider } from "@/components/AuthProvider";
 import { StockProvider } from "@/components/StockProvider";
 import { Header } from "@/components/Header";
+import { NativeAppBridge } from "@/components/NativeAppBridge";
 import { Footer } from "@/components/Footer";
 import { ColdBanner } from "@/components/ColdBanner";
 import { GiftBanner } from "@/components/GiftBanner";
@@ -50,6 +51,9 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: "#F5EFE6",
+  // The iPhone app (mobile/) draws the page under the clock and battery: "cover" lets the page
+  // know how much room the notch takes (env(safe-area-inset-top)), and the header leaves it free.
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -69,6 +73,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <AppGiftProvider>
             <StockProvider>
               <CartProvider>
+                <NativeAppBridge />
                 <Header />
                 <ChromeGate>
                   <ColdBanner />

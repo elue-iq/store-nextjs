@@ -10,6 +10,7 @@
 
 import { getProduct } from "./products";
 import { site } from "./site";
+import { isNativeUa } from "./native-push";
 
 type Fbq = {
   (...args: unknown[]): void;
@@ -33,6 +34,9 @@ const TEST_KEY = "elue-pixeltest";
 export function pixelEnabled(): boolean {
   if (typeof window === "undefined" || !site.metaPixelId) return false;
   if (window.location.pathname.startsWith("/admin") || window.location.pathname.startsWith("/courier")) return false;
+  // Never inside the App Store app: Apple counts the Meta pixel as tracking, which would need its
+  // tracking-permission prompt. The app's privacy label says ÉLUE doesn't track.
+  if (isNativeUa()) return false;
   if (process.env.NEXT_PUBLIC_STAGE === "amplify") return true;
   try {
     return sessionStorage.getItem(TEST_KEY) === "1";

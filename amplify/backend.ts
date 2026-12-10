@@ -17,7 +17,8 @@ import { FunctionUrlAuthType } from "aws-cdk-lib/aws-lambda";
 
 import { createAuthChallenge } from "./auth/create-auth-challenge/resource";
 import { verifyAuthChallenge } from "./auth/verify-auth-challenge/resource";
-import { CfnFunction } from "aws-cdk-lib/aws-lambda";
+import { CfnFunction, EventSourceMapping, FilterCriteria, FilterRule, StartingPosition } from "aws-cdk-lib/aws-lambda";
+import { Policy } from "aws-cdk-lib/aws-iam";
 
 const backend = defineBackend({ auth, data, placeOrder, modon, boxy, eatix, dispatch, submitReview, courierApp, igOrder, customers, createAuthChallenge, verifyAuthChallenge });
 
@@ -74,11 +75,45 @@ for (const fn of [backend.placeOrder, backend.submitReview, backend.customers]) 
 // its own, so the key's name is given here).
 backend.customers.addEnvironment("VAPID_KEY_PARAM", vapidKeyParam);
 
+// The iPhone app from the App Store (mobile/): its notifications go through Apple (APNs) with the
+// secret APNS_KEY (JSON: keyId, teamId, p8), read the same way at runtime (place-order/apns.ts).
+// Until it is set, the iPhone app gets no notifications and nothing else changes.
+const apnsKeyParam = `/amplify/shared/${process.env.AWS_APP_ID ?? "unknown"}/APNS_KEY`;
+for (const fn of [backend.placeOrder, backend.submitReview, backend.customers]) {
+  fn.resources.lambda.addToRolePolicy(
+    new PolicyStatement({ actions: ["ssm:GetParameter"], resources: [`arn:aws:ssm:${Stack.of(fn.resources.lambda).region}:${Stack.of(fn.resources.lambda).account}:parameter${apnsKeyParam}`] }),
+  );
+}
+backend.customers.addEnvironment("APNS_KEY_PARAM", apnsKeyParam);
+
 // customers reads the signed-in customer's WhatsApp number from the login record.
 backend.customers.addEnvironment("USER_POOL_ID", userPool.userPoolId);
 backend.customers.resources.lambda.addToRolePolicy(
-  new PolicyStatement({ actions: ["cognito-idp:AdminGetUser"], resources: [userPool.userPoolArn] }),
+  // AdminDeleteUser: the customer deleting their own account (deleteMyAccount).
+  new PolicyStatement({ actions: ["cognito-idp:AdminGetUser", "cognito-idp:AdminDeleteUser"], resources: [userPool.userPoolArn] }),
 );
+
+// An order's status changes (confirmed, on the way, delivered, cancelled): the customer's phones get
+// a notification (customers/handler.ts, orderStatusPushes), from the Order table's change stream.
+const orderTable = backend.data.resources.tables["Order"];
+const orderStreamPolicy = new Policy(Stack.of(orderTable), "OrderStatusPushStreamPolicy", {
+  statements: [
+    new PolicyStatement({
+      actions: ["dynamodb:DescribeStream", "dynamodb:GetRecords", "dynamodb:GetShardIterator", "dynamodb:ListStreams"],
+      resources: ["*"],
+    }),
+  ],
+});
+backend.customers.resources.lambda.role?.attachInlinePolicy(orderStreamPolicy);
+const orderStatusMapping = new EventSourceMapping(Stack.of(orderTable), "OrderStatusPushMapping", {
+  target: backend.customers.resources.lambda,
+  eventSourceArn: orderTable.tableStreamArn,
+  startingPosition: StartingPosition.LATEST,
+  batchSize: 10,
+  retryAttempts: 1,
+  filters: [FilterCriteria.filter({ eventName: FilterRule.isEqual("MODIFY") })],
+});
+orderStatusMapping.node.addDependency(orderStreamPolicy);
 
 // courierApp reads the courier's WhatsApp number from the login record.
 backend.courierApp.addEnvironment("USER_POOL_ID", userPool.userPoolId);

@@ -122,7 +122,10 @@ export function AdminReviews({
   return (
     <div className="reviews reviews--admin">
       {todo}
-      <p className="hint">التقييمات تظهر للزبائن في /reviews كما هي. لا يمكن تعديلها أو حذفها من التطبيق، هذا جزء من وعد الشفافية.</p>
+      <p className="hint">
+        التقييمات تظهر للزبائن في /reviews كما هي. لا يمكن تعديلها أو حذفها، هذا جزء من وعد الشفافية. الاستثناء الوحيد: التعليق المسيء
+        (شتيمة، إساءة لشخص، رقم أو رابط) يُخفى، والنجوم تبقى. البلاغات توصلكم على تيليجرام وتنراجع خلال 24 ساعة (شرط Apple).
+      </p>
       <ReviewSummary rows={rows} />
 
       <section className="rv-couriers">
@@ -162,6 +165,37 @@ export function AdminReviews({
               <Stars n={r.delivery} label="التوصيل" />
             </div>
             {r.comment && <p className="reviews__comment">{r.comment}</p>}
+            {r.commentHidden && (
+              <p className="reviews__hidden">
+                مخفي عن الزبائن{r.hiddenComment ? `: «${r.hiddenComment}»` : ""}
+              </p>
+            )}
+            {(r.comment || r.commentHidden) && (
+              <button
+                type="button"
+                className="link-button"
+                onClick={async () => {
+                  const action = r.commentHidden ? "show" : "hide";
+                  if (action === "hide" && !window.confirm("تخفون هذا التعليق عن الزبائن؟ النجوم تبقى، والصفحة تكول إن التعليق انخفى لأنه مسيء.")) return;
+                  const { errors } = await dataClient.mutations.reviewAction({ action, orderNumber: r.orderNumber });
+                  if (errors?.length) {
+                    window.alert("ما زبط. جرّبوا مرة ثانية.");
+                    return;
+                  }
+                  setRows((prev) =>
+                    (prev ?? []).map((x) =>
+                      x.orderNumber !== r.orderNumber
+                        ? x
+                        : action === "hide"
+                          ? { ...x, comment: null, hiddenComment: x.comment, commentHidden: true }
+                          : { ...x, comment: x.hiddenComment ?? null, hiddenComment: null, commentHidden: false },
+                    ),
+                  );
+                }}
+              >
+                {r.commentHidden ? "إظهار التعليق" : "إخفاء التعليق (مسيء)"}
+              </button>
+            )}
             <p className="reviews__flavors">
               {[
                 r.deliveredBy,

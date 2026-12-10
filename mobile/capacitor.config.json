@@ -1,0 +1,21 @@
+{
+  "appId": "com.elueiq.app",
+  "appName": "ÉLUE",
+  "webDir": "www",
+  "server": {
+    "url": "https://elue-iq.com",
+    "errorPath": "offline.html",
+    "allowNavigation": ["elue-iq.com", "*.elue-iq.com", "*.qi.iq"]
+  },
+  "ios": {
+    "contentInset": "always",
+    "backgroundColor": "#F5EFE6",
+    "appendUserAgent": "ELUEApp/1",
+    "allowsLinkPreview": false
+  },
+  "plugins": {
+    "PushNotifications": {
+      "presentationOptions": ["badge", "sound", "alert"]
+    }
+  }
+}

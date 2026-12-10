@@ -6,7 +6,8 @@ import { dataClient } from "@/lib/data";
 import { vapidKeyBytes } from "@/lib/push";
 import { site } from "@/lib/site";
 import Link from "next/link";
-import { appGiftOn, isIos, isStandalone, saveSubscription, swRegistration as registration } from "@/lib/app-push";
+import { appGiftOn, isIos, isStandalone, linkThisPhone, saveSubscription, swRegistration as registration, turnOnPush } from "@/lib/app-push";
+import { isNativeApp, nativeEndpoint, nativePermission, nativeTurnedOff, savedNativeToken, setNativeTurnedOff } from "@/lib/native-push";
 
 // «حسابي»: notifications on this phone (web push) for the customer's own orders. The app gift
 // (site.appGift) is handled by the first-open sheet (AppWelcome) and applied at checkout.
@@ -41,6 +42,13 @@ export function AppNotifications() {
   useEffect(() => {
     if (auth.status !== "signedIn") return;
     (async () => {
+      if (isNativeApp()) {
+        // The App Store app: the phone's own notifications (lib/native-push.ts).
+        const p = await nativePermission();
+        if (p === "denied") return setState("denied");
+        if (p === "granted" && !nativeTurnedOff() && (await linkThisPhone().catch(() => false))) return setState("on");
+        return setState("off");
+      }
       if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
         setState(isIos() && !isStandalone() ? "ios-install" : "unsupported");
         return;
@@ -62,6 +70,11 @@ export function AppNotifications() {
     setBusy(true);
     setNote("");
     try {
+      if (isNativeApp()) {
+        const r = await turnOnPush(true);
+        setState(r.permission === "granted" ? "on" : r.permission === "denied" ? "denied" : "off");
+        return;
+      }
       const permission = await Notification.requestPermission(); // straight from the tap (iPhone)
       if (permission !== "granted") {
         setState(permission === "denied" ? "denied" : "off");
@@ -84,6 +97,13 @@ export function AppNotifications() {
   async function turnOff() {
     setBusy(true);
     try {
+      if (isNativeApp()) {
+        const token = savedNativeToken();
+        setNativeTurnedOff(true);
+        if (token) await forget(nativeEndpoint(token));
+        setState("off");
+        return;
+      }
       const reg = await registration();
       const sub = await reg?.pushManager.getSubscription();
       if (sub) {

@@ -7,14 +7,15 @@ import { useCart } from "./CartProvider";
 import { normalizeCode } from "@/lib/coupons";
 import {
   appGiftOn,
-  currentSubscription,
   isStandalone,
   pushSupported,
   resubscribeIfNeeded,
-  saveSubscription,
+  linkThisPhone,
+  pushPermission,
   turnOnPush,
 } from "@/lib/app-push";
 import { site } from "@/lib/site";
+import { isNativeApp, isNativeUa, openNotificationTaps } from "@/lib/native-push";
 import { Countdown, useAppGift } from "./AppGiftProvider";
 
 // The installed app's first open: a sheet asking to turn on notifications. With the app gift,
@@ -52,12 +53,30 @@ export function AppWelcome() {
   useEffect(() => {
     if (auth.status === "loading" || auth.isAdmin) return;
     if (!isStandalone() || !pushSupported()) return;
-    if (Notification.permission !== "default") return;
     const snoozed = Number(read(SNOOZE_KEY) ?? 0);
     if (snoozed && Date.now() - snoozed < SNOOZE_MS) return;
-    const t = setTimeout(() => setOpen(true), 900);
-    return () => clearTimeout(t);
+    let t: ReturnType<typeof setTimeout> | undefined;
+    let gone = false;
+    void pushPermission().then((p) => {
+      if (p !== "default" || gone) return;
+      t = setTimeout(() => setOpen(true), 900);
+    });
+    return () => {
+      gone = true;
+      if (t) clearTimeout(t);
+    };
   }, [auth.status, auth.isAdmin]);
+
+  // The App Store app: a tap on a notification opens its page.
+  useEffect(() => openNotificationTaps(), []);
+
+  // The App Store app: the gift is for ordering from the app, never for turning notifications on
+  // (Apple, guideline 3.2.2). While its clock runs, the code goes into the cart by itself.
+  useEffect(() => {
+    if (!(isNativeApp() || isNativeUa()) || !appGiftOn() || !appGift.running) return;
+    if (!cart.couponCode || cart.couponCode === "-") cart.setCouponCode(site.appGift.code);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [appGift.running]);
 
   // A link with ?coupon=CODE (the gift notification opens one): the code goes into the cart.
   useEffect(() => {
@@ -77,9 +96,7 @@ export function AppWelcome() {
     if (auth.status !== "signedIn" || auth.isAdmin || !auth.owner) return;
     if (read(LINKED_KEY) === auth.owner) return;
     (async () => {
-      const sub = await currentSubscription();
-      if (!sub) return;
-      await saveSubscription(sub, true);
+      if (!(await linkThisPhone())) return;
       write(LINKED_KEY, auth.owner);
     })().catch((err) => console.error("linking notifications failed", err));
   }, [auth.status, auth.isAdmin, auth.owner]);
@@ -87,8 +104,11 @@ export function AppWelcome() {
   if (!open) return null;
 
   const signedIn = auth.status === "signedIn";
+  // The App Store app asks for notifications on their own, saying they include offers and can be
+  // turned off (Apple, guidelines 3.2.2 and 4.5.4).
+  const native = isNativeApp() || isNativeUa();
   // The gift is offered while its clock (from the app's first open) is still running.
-  const withGift = appGiftOn() && (appGift.clock ? appGift.running : true);
+  const withGift = !native && appGiftOn() && (appGift.clock ? appGift.running : true);
   const endsAt = appGift.clock?.endsAt ?? 0;
 
   async function turnOn() {
@@ -129,7 +149,7 @@ export function AppWelcome() {
                 على طلبكم من التطبيق. ينتهي بعد {endsAt ? <Countdown until={endsAt} /> : `${site.appGift.days * 24} ساعة`}
               </p>
             ) : (
-              <p>راح نخبركم بطلباتكم.</p>
+              <p>{native ? "راح نخبركم بطلباتكم وعروضنا." : "راح نخبركم بطلباتكم."}</p>
             )}
             <div className="app-welcome__actions">
               <Link href="/#flavors" className="btn btn--full" onClick={() => setOpen(false)}>
@@ -153,7 +173,14 @@ export function AppWelcome() {
               ✕
             </button>
             <h2 id="app-welcome-title">{withGift ? site.appGift.title : "هلا بيكم"}</h2>
-            <p>{withGift ? "فعّلوا الإشعارات وينطبق على طلبكم." : "فعّلوا الإشعارات حتى نخبركم بطلباتكم."}</p>
+            <p>
+              {withGift
+                ? "فعّلوا الإشعارات وينطبق على طلبكم."
+                : native
+                  ? "فعّلوا الإشعارات حتى نخبركم بطلباتكم وعروضنا."
+                  : "فعّلوا الإشعارات حتى نخبركم بطلباتكم."}
+            </p>
+            {native && <p className="app-welcome__fine">تكدرون توقفونها من حسابي.</p>}
             {withGift && endsAt > 0 && (
               <p className="app-welcome__clock">
                 ينتهي بعد <Countdown until={endsAt} />

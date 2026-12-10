@@ -25,6 +25,8 @@ import { MAX_WHOLESALE_QTY, priceCart, type CartItem } from "../../../lib/order-
 import { checkDelivery, cleanDelivery } from "../../../lib/validate";
 import { normalizeIraqiMobile } from "../../../lib/phone";
 import { buildOrderMessage, sendToTelegram } from "../../../lib/telegram";
+import { isReviewPhone } from "../../../lib/review-login";
+import { apnsTokenOk, isApnsEndpoint } from "./apns";
 import { newOrderPush, type PushMessage } from "../../../lib/push";
 import { sendPush } from "./push";
 import { eatixConfig, eatixFields, sendOrder, toEatixOrder } from "../../../lib/eatix";
@@ -860,7 +862,10 @@ const isTestOrder = (o: { source?: string | null }) => /(^|\s|&)test=/.test(o.so
 
 // Purchase → Meta Conversions API, with a time limit (the order is already saved).
 async function reportPurchase(order: OrderRecord, tracking: Tracking, atMs: number): Promise<void> {
-  if (isTestOrder(order)) return;
+  if (isTestOrder(order) || isReviewPhone(order.phone)) return;
+  // Orders from the App Store app are not sent to Meta: Apple counts that as tracking, which needs
+  // its tracking-permission prompt (the app's privacy label says ÉLUE doesn't track).
+  if (/ELUEApp\//.test(tracking.ua ?? "")) return;
   await sendPurchase(
     {
       orderNumber: order.orderNumber,
@@ -895,7 +900,9 @@ async function notifyTeam(order: OrderRecord): Promise<boolean> {
     const price = sold.find((i) => i.slug === l.product.slug)?.price ?? l.product.price;
     return { ...l, subtotal: price * l.qty };
   });
-  const message = buildOrderMessage({
+  // An app reviewer's order (lib/review-login.ts): the team sees it, marked, and nothing else happens.
+  const review = isReviewPhone(order.phone);
+  const built = buildOrderMessage({
     orderNumber: order.orderNumber,
     time: baghdadTime(new Date(order.createdAt)),
     lines,
@@ -935,6 +942,7 @@ async function notifyTeam(order: OrderRecord): Promise<boolean> {
     care: order.care ?? null,
     careAlert: order.careAlert ?? null,
   });
+  const message = review ? `🧪 طلب تجريبي من مراجعة متجر التطبيقات (Apple/Google): لا تجهزوه ولا ترسلوه.\n\n${built}` : built;
   // The dev copy never messages the team's Telegram group.
   const telegramSent = PRODUCTION && site.telegramAlerts ? await sendToTelegram(env.TELEGRAM_BOT_TOKEN, env.TELEGRAM_CHAT_ID, message) : false;
   if (!PRODUCTION) console.log("DEV order, Telegram skipped:\n" + message);
@@ -942,6 +950,10 @@ async function notifyTeam(order: OrderRecord): Promise<boolean> {
 
   // Copy of the order to Eatix (cashier device). Best effort: a failure is
   // recorded on the order (retry on /admin) and never blocks the order.
+  if (review) {
+    await pushing;
+    return telegramSent;
+  }
   try {
     const r = PRODUCTION
       ? await sendOrder(eatixCfg, toEatixOrder(order as Parameters<typeof toEatixOrder>[0]))
@@ -1002,6 +1014,7 @@ async function pushToCustomer(order: OrderRecord) {
       url: `/account?order=${encodeURIComponent(order.orderNumber)}`,
       tag: `order-${order.orderNumber}`,
     });
+    console.log("order push to customer", order.orderNumber, JSON.stringify({ phones: targets.length, sent: r.sent, failed: r.failed, gone: r.gone.length }));
     await Promise.all(r.gone.map((id) => client.models.CustomerPush.delete({ id }).catch(() => null)));
   } catch (err) {
     console.error("push to customer crashed", (err as Error).message);
@@ -1037,6 +1050,8 @@ const appGiftOn = () => !PRODUCTION || site.appGift.enabled;
 // 3. within `days` of the customer's first gift (kept per WhatsApp number: reinstalling the
 //    app never restarts it). «Once per customer» is the coupon's own rule (perCustomer 1).
 type AppGiftProblem = "not_app" | "no_push" | "expired";
+// The App Store app sends "ios-app:<visitor id>" instead of a notification address (lib/app-push.ts).
+const IOS_APP = "ios-app:";
 const APP_GIFT_MS = site.appGift.days * 24 * 60 * 60 * 1000;
 const APP_GIFT_TEXT: Record<AppGiftProblem, string> = {
   not_app: "التوصيل المجاني هدية لمن ينزّل تطبيق ÉLUE ويفعّل الإشعارات. الطلب لازم يكون من التطبيق: elue-iq.com/app.",
@@ -1052,21 +1067,31 @@ async function appGiftStart(phone: string): Promise<number | null> {
 
 async function appGiftProblem(owner: string | null, device: string | null, phone: string | null): Promise<AppGiftProblem | null> {
   if (!device) return "not_app";
-  const { data, errors } = await client.models.CustomerPush.listCustomerPushByEndpoint({ endpoint: device }, { limit: 5 });
-  if (errors?.length) console.error("reading the app phone failed", JSON.stringify(errors).slice(0, 500));
-  const row = (data ?? []).find(Boolean);
-  if (!row?.giftSentAt) return "no_push";
-  const rowSub = row.ownerSub || subOf(row.owner);
-  if (owner && rowSub && rowSub !== subOf(owner)) return "no_push"; // another account's phone
-  if (owner && !row.ownerSub) {
-    const { errors } = await client.models.CustomerPush.update({ id: row.id, owner, ownerSub: subOf(owner) });
-    if (errors?.length) console.error("linking the app phone failed", JSON.stringify(errors));
+  let start: number;
+  if (device.startsWith(IOS_APP)) {
+    // The App Store app: Apple doesn't allow a reward for turning on notifications (guideline
+    // 3.2.2), so there the gift is for ordering from the app, without notifications. The proof is
+    // the app's first open (AppStart, saved by appGiftStatus, which only the installed app calls).
+    const opened = await appStartOf(device.slice(IOS_APP.length));
+    if (opened === null) return "not_app";
+    start = opened;
+  } else {
+    const { data, errors } = await client.models.CustomerPush.listCustomerPushByEndpoint({ endpoint: device }, { limit: 5 });
+    if (errors?.length) console.error("reading the app phone failed", JSON.stringify(errors).slice(0, 500));
+    const row = (data ?? []).find(Boolean);
+    if (!row?.giftSentAt) return "no_push";
+    const rowSub = row.ownerSub || subOf(row.owner);
+    if (owner && rowSub && rowSub !== subOf(owner)) return "no_push"; // another account's phone
+    if (owner && !row.ownerSub) {
+      const { errors } = await client.models.CustomerPush.update({ id: row.id, owner, ownerSub: subOf(owner) });
+      if (errors?.length) console.error("linking the app phone failed", JSON.stringify(errors));
+    }
+    // The clock started when this app first opened (AppStart), or at the latest when its gift
+    // notification was accepted; for a customer, the earliest of all their phones (AppGift).
+    start = Date.parse(row.giftSentAt);
+    const opened = await appStartOf(row.visitor);
+    if (opened !== null) start = Math.min(start, opened);
   }
-  // The clock started when this app first opened (AppStart), or at the latest when its gift
-  // notification was accepted; for a customer, the earliest of all their phones (AppGift).
-  let start = Date.parse(row.giftSentAt);
-  const opened = await appStartOf(row.visitor);
-  if (opened !== null) start = Math.min(start, opened);
   if (phone) {
     const kept = await appGiftStart(phone);
     if (kept !== null) start = Math.min(start, kept);
@@ -1137,12 +1162,14 @@ async function appSubscribe(event: {
   const a = event.arguments;
   const visitor = /^[A-Za-z0-9-]{8,64}$/.test(String(a.visitor ?? "")) ? String(a.visitor) : null;
   const endpoint = String(a.endpoint ?? "").trim();
+  // The iPhone app from the App Store saves its APNs token as "apns:<token>" (lib/native-push.ts).
+  const native = isApnsEndpoint(endpoint);
   let host = "";
   try {
     const u = new URL(endpoint);
     host = u.protocol === "https:" ? u.hostname : "";
   } catch {}
-  if (!host || !PUSH_HOST.test(host) || endpoint.length > 1000) throw new Error("bad_endpoint");
+  if (native ? !apnsTokenOk(endpoint.slice("apns:".length)) : !host || !PUSH_HOST.test(host) || endpoint.length > 1000) throw new Error("bad_endpoint");
   const p256dh = String(a.p256dh ?? "").trim().slice(0, 200);
   const authKey = String(a.authKey ?? "").trim().slice(0, 100);
   if (!p256dh || !authKey) throw new Error("bad_keys");
@@ -1190,7 +1217,9 @@ async function appSubscribe(event: {
   // made-up address is refused), so the gift needs it (appGiftProblem).
   let giftSent = Boolean(saved?.giftSentAt);
   let expired = false;
-  if (appGiftOn() && a.installed && saved && !saved.giftSentAt) {
+  // Not in the App Store app (apns:): Apple doesn't allow a reward for turning notifications on;
+  // its gift comes from ordering in the app instead (appGiftProblem).
+  if (appGiftOn() && a.installed && saved && !saved.giftSentAt && !endpoint.startsWith("apns:")) {
     const phone = owner ? await customerPhone(identity) : null;
     const starts = [Date.now(), await appStartOf(visitor), phone ? await appGiftStart(phone) : null].filter((n): n is number => n !== null);
     const endsAt = Math.min(...starts) + APP_GIFT_MS;
