@@ -7757,3 +7757,8 @@ body:has(.stage-banner) .site-header {
   opacity: 0.75;
   margin-top: 0.4rem;
 }
+
+/* «النكهات» (tab bar, header link): the heading stays visible under the sticky header. */
+#flavors {
+  scroll-margin-top: 5.5rem;
+}
