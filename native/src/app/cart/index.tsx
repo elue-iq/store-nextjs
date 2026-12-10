@@ -1,8 +1,8 @@
 // «السلة»: what's in the cart, the total, and the free delivery hint.
-// Sign-in and placing the order come in the next step of the app (same backend as the website).
+// «إتمام الطلب» opens the checkout (sign-in, delivery details, the order).
 
 import { router } from "expo-router";
-import { Alert, ScrollView, StyleSheet, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
 import { getProduct } from "@shared/products";
 import { deliveryNote, formatIQD, freeDeliveryFor, freeDeliveryHint } from "@shared/site";
 import { ProductVisual, QtyStepper } from "@/components/product";
@@ -65,9 +65,7 @@ export default function CartScreen() {
 
       <Button
         title={`إتمام الطلب · ${formatIQD(cart.total)}`}
-        onPress={() =>
-          Alert.alert("قريباً بالتطبيق", "التسجيل وإتمام الطلب من التطبيق بالخطوة الجاية. هسه تكدرون تطلبون من الموقع.")
-        }
+        onPress={() => router.push("/cart/checkout")}
         style={{ marginTop: space.xl }}
       />
     </ScrollView>

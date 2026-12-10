@@ -5,10 +5,14 @@ import { BodoniModa_400Regular, BodoniModa_400Regular_Italic, BodoniModa_500Medi
 import { Cairo_400Regular, Cairo_500Medium, Cairo_600SemiBold, Cairo_700Bold, useFonts } from "@expo-google-fonts/cairo";
 import { NativeTabs } from "expo-router/native-tabs";
 import * as SplashScreen from "expo-splash-screen";
+import { router } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { View } from "react-native";
+import { AuthProvider, useAuth } from "@/lib/auth";
 import { CartProvider, useCart } from "@/lib/cart";
+import { appGiftStatus } from "@/lib/orders";
+import { onNotificationTap, refreshIfOn } from "@/lib/push";
 import { colors, fonts } from "@/theme";
 
 SplashScreen.preventAutoHideAsync();
@@ -31,14 +35,36 @@ export default function RootLayout() {
   if (!loaded) return null;
 
   return (
+    <AuthProvider>
     <CartProvider>
+      <AppEffects />
       {/* Right-to-left everywhere (also in Expo Go, which ignores the app's RTL setting). */}
       <View style={{ flex: 1, direction: "rtl", backgroundColor: colors.cream }}>
         <StatusBar style="dark" />
         <Tabs />
       </View>
     </CartProvider>
+    </AuthProvider>
   );
+}
+
+// On open: start the app gift's clock, keep this phone's notification address current, and
+// open the right screen when a notification is tapped.
+function AppEffects() {
+  const auth = useAuth();
+  useEffect(() => {
+    void appGiftStatus();
+    return onNotificationTap((url) => {
+      const order = url.match(/[?&]order=([^&]+)/)?.[1];
+      if (order) router.navigate({ pathname: "/account", params: { order: decodeURIComponent(order) } });
+      else if (url.startsWith("/account")) router.navigate("/account");
+      else router.navigate("/");
+    });
+  }, []);
+  useEffect(() => {
+    if (auth.status !== "loading") void refreshIfOn(auth.status === "signedIn");
+  }, [auth.status]);
+  return null;
 }
 
 function Tabs() {
