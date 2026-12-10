@@ -8,7 +8,6 @@
     "scheme": "elue",
     "userInterfaceStyle": "light",
     "ios": {
-      "icon": "./assets/expo.icon",
       "bundleIdentifier": "com.elueiq.app",
       "supportsTablet": false,
       "infoPlist": {
@@ -37,7 +36,7 @@
         {
           "backgroundColor": "#F5EFE6",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "imageWidth": 120
         }
       ],
       [
