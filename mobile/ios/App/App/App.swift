@@ -7,11 +7,10 @@ struct CapacitorApp: App {
 
     var body: some Scene {
         WindowGroup {
-            // The site full screen under the clock, with ÉLUE's native tab bar at the bottom
-            // (CapacitorView.swift). The keyboard covers the tab bar instead of pushing it up.
+            // The site between the clock and ÉLUE's native tab bar (CapacitorView.swift). The clock
+            // area stays cream, so nothing scrolls under it. The keyboard covers the tab bar.
             VStack(spacing: 0) {
                 CapacitorView()
-                    .ignoresSafeArea(edges: .top)
                 ELUETabBar()
             }
             .background(Color(red: 245 / 255, green: 239 / 255, blue: 230 / 255).ignoresSafeArea())
