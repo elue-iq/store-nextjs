@@ -10,7 +10,8 @@ type PushPlugin = {
   checkPermissions: () => Promise<{ receive: string }>;
   requestPermissions: () => Promise<{ receive: string }>;
   register: () => Promise<void>;
-  addListener: (event: string, fn: (payload: unknown) => void) => Promise<Listener>;
+  // The shell's bridge answers with the handle itself (not a promise); Promise.resolve covers both.
+  addListener: (event: string, fn: (payload: unknown) => void) => Listener | Promise<Listener>;
 };
 type Capacitor = { isNativePlatform?: () => boolean; getPlatform?: () => string; Plugins?: Record<string, unknown> };
 
@@ -57,11 +58,12 @@ export async function nativeToken(timeoutMs = 10_000): Promise<string | null> {
     const finish = (v: string | null) => {
       if (done) return;
       done = true;
-      handles.forEach((h) => void h.remove());
+      // Removed a moment later, so a handle that arrives after the answer is removed too.
+      setTimeout(() => handles.forEach((h) => void h.remove()), 0);
       resolve(v);
     };
-    void p.addListener("registration", (t) => finish(String((t as { value?: string })?.value ?? "") || null)).then((h) => handles.push(h));
-    void p.addListener("registrationError", () => finish(null)).then((h) => handles.push(h));
+    void Promise.resolve(p.addListener("registration", (t) => finish(String((t as { value?: string })?.value ?? "") || null))).then((h) => handles.push(h));
+    void Promise.resolve(p.addListener("registrationError", () => finish(null))).then((h) => handles.push(h));
     setTimeout(() => finish(null), timeoutMs);
     void p.register().catch(() => finish(null));
   });
