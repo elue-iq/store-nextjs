@@ -600,7 +600,52 @@ async function deleteMyAccount(event: { identity: unknown }) {
 
 // ---- Entry ----------------------------------------------------------------------
 
+// An order's status changed (DynamoDB stream of the Order table, amplify/backend.ts): the customer's
+// phones hear about it. Team-entered orders and test orders of the App Store review are skipped.
+type StreamImage = Record<string, { S?: string; NULL?: boolean } | undefined>;
+type StreamRecord = { eventName?: string; dynamodb?: { NewImage?: StreamImage; OldImage?: StreamImage } };
+
+const STATUS_PUSH: Partial<Record<string, { title: string; body: (n: string) => string }>> = {
+  CONFIRMED: { title: "تأكّد طلبكم", body: (n) => `رقم الطلب ${n}. نجهزه هسه.` },
+  OUT_FOR_DELIVERY: { title: "طلبكم بالطريق", body: (n) => `رقم الطلب ${n}. المندوب جاي لكم.` },
+  DELIVERED: { title: "وصل طلبكم", body: () => "بالعافية. خلّوه بالبراد." },
+  CANCELLED: { title: "انلغى طلبكم", body: (n) => `رقم الطلب ${n}. للاستفسار راسلونا على واتساب.` },
+};
+
+async function orderStatusPushes(records: StreamRecord[]) {
+  for (const rec of records) {
+    try {
+      const now = rec.dynamodb?.NewImage;
+      const before = rec.dynamodb?.OldImage;
+      const status = now?.status?.S;
+      if (rec.eventName !== "MODIFY" || !status || status === before?.status?.S) continue;
+      const push = STATUS_PUSH[status];
+      const owner = now?.owner?.S;
+      const orderNumber = now?.orderNumber?.S ?? "";
+      if (!push || !owner || now?.createdBy?.S) continue;
+      const sub = owner.split("::")[0];
+      const rows = new Map<string, Schema["CustomerPush"]["type"]>();
+      for (const r of await listAll((nextToken) => client.models.CustomerPush.listCustomerPushByOwnerSub({ ownerSub: sub }, { limit: 100, nextToken }))) rows.set(r.id, r);
+      for (const r of await listAll((nextToken) => client.models.CustomerPush.listCustomerPushByOwner({ owner }, { limit: 100, nextToken }))) rows.set(r.id, r);
+      const targets = [...rows.values()].map((r) => ({ id: r.id, endpoint: r.endpoint, p256dh: r.p256dh, authKey: r.authKey }));
+      if (!targets.length) continue;
+      const res = await sendPush(targets, {
+        title: push.title,
+        body: push.body(orderNumber),
+        url: `/account?order=${encodeURIComponent(orderNumber)}`,
+        tag: `order-${orderNumber}`,
+      });
+      console.log("order status push", orderNumber, status, JSON.stringify({ phones: targets.length, sent: res.sent, failed: res.failed, gone: res.gone.length }));
+      await Promise.all(res.gone.map((id) => client.models.CustomerPush.delete({ id }).catch(() => null)));
+    } catch (err) {
+      console.error("order status push failed", (err as Error).message);
+    }
+  }
+}
+
 export const handler = async (event: unknown) => {
+  const records = (event as { Records?: StreamRecord[] } | null)?.Records;
+  if (Array.isArray(records)) return orderStatusPushes(records);
   const ev = event as { fieldName?: string; info?: { fieldName?: string } } | null;
   const field = ev?.fieldName ?? ev?.info?.fieldName;
   if (field === "track") return track(event as Parameters<typeof track>[0]);
