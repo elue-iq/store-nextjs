@@ -1049,6 +1049,8 @@ const appGiftOn = () => !PRODUCTION || site.appGift.enabled;
 // 3. within `days` of the customer's first gift (kept per WhatsApp number: reinstalling the
 //    app never restarts it). «Once per customer» is the coupon's own rule (perCustomer 1).
 type AppGiftProblem = "not_app" | "no_push" | "expired";
+// The App Store app sends "ios-app:<visitor id>" instead of a notification address (lib/app-push.ts).
+const IOS_APP = "ios-app:";
 const APP_GIFT_MS = site.appGift.days * 24 * 60 * 60 * 1000;
 const APP_GIFT_TEXT: Record<AppGiftProblem, string> = {
   not_app: "التوصيل المجاني هدية لمن ينزّل تطبيق ÉLUE ويفعّل الإشعارات. الطلب لازم يكون من التطبيق: elue-iq.com/app.",
@@ -1064,21 +1066,31 @@ async function appGiftStart(phone: string): Promise<number | null> {
 
 async function appGiftProblem(owner: string | null, device: string | null, phone: string | null): Promise<AppGiftProblem | null> {
   if (!device) return "not_app";
-  const { data, errors } = await client.models.CustomerPush.listCustomerPushByEndpoint({ endpoint: device }, { limit: 5 });
-  if (errors?.length) console.error("reading the app phone failed", JSON.stringify(errors).slice(0, 500));
-  const row = (data ?? []).find(Boolean);
-  if (!row?.giftSentAt) return "no_push";
-  const rowSub = row.ownerSub || subOf(row.owner);
-  if (owner && rowSub && rowSub !== subOf(owner)) return "no_push"; // another account's phone
-  if (owner && !row.ownerSub) {
-    const { errors } = await client.models.CustomerPush.update({ id: row.id, owner, ownerSub: subOf(owner) });
-    if (errors?.length) console.error("linking the app phone failed", JSON.stringify(errors));
+  let start: number;
+  if (device.startsWith(IOS_APP)) {
+    // The App Store app: Apple doesn't allow a reward for turning on notifications (guideline
+    // 3.2.2), so there the gift is for ordering from the app, without notifications. The proof is
+    // the app's first open (AppStart, saved by appGiftStatus, which only the installed app calls).
+    const opened = await appStartOf(device.slice(IOS_APP.length));
+    if (opened === null) return "not_app";
+    start = opened;
+  } else {
+    const { data, errors } = await client.models.CustomerPush.listCustomerPushByEndpoint({ endpoint: device }, { limit: 5 });
+    if (errors?.length) console.error("reading the app phone failed", JSON.stringify(errors).slice(0, 500));
+    const row = (data ?? []).find(Boolean);
+    if (!row?.giftSentAt) return "no_push";
+    const rowSub = row.ownerSub || subOf(row.owner);
+    if (owner && rowSub && rowSub !== subOf(owner)) return "no_push"; // another account's phone
+    if (owner && !row.ownerSub) {
+      const { errors } = await client.models.CustomerPush.update({ id: row.id, owner, ownerSub: subOf(owner) });
+      if (errors?.length) console.error("linking the app phone failed", JSON.stringify(errors));
+    }
+    // The clock started when this app first opened (AppStart), or at the latest when its gift
+    // notification was accepted; for a customer, the earliest of all their phones (AppGift).
+    start = Date.parse(row.giftSentAt);
+    const opened = await appStartOf(row.visitor);
+    if (opened !== null) start = Math.min(start, opened);
   }
-  // The clock started when this app first opened (AppStart), or at the latest when its gift
-  // notification was accepted; for a customer, the earliest of all their phones (AppGift).
-  let start = Date.parse(row.giftSentAt);
-  const opened = await appStartOf(row.visitor);
-  if (opened !== null) start = Math.min(start, opened);
   if (phone) {
     const kept = await appGiftStart(phone);
     if (kept !== null) start = Math.min(start, kept);
@@ -1204,7 +1216,9 @@ async function appSubscribe(event: {
   // made-up address is refused), so the gift needs it (appGiftProblem).
   let giftSent = Boolean(saved?.giftSentAt);
   let expired = false;
-  if (appGiftOn() && a.installed && saved && !saved.giftSentAt) {
+  // Not in the App Store app (apns:): Apple doesn't allow a reward for turning notifications on;
+  // its gift comes from ordering in the app instead (appGiftProblem).
+  if (appGiftOn() && a.installed && saved && !saved.giftSentAt && !endpoint.startsWith("apns:")) {
     const phone = owner ? await customerPhone(identity) : null;
     const starts = [Date.now(), await appStartOf(visitor), phone ? await appGiftStart(phone) : null].filter((n): n is number => n !== null);
     const endsAt = Math.min(...starts) + APP_GIFT_MS;

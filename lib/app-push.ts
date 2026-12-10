@@ -160,7 +160,10 @@ export async function turnOnPush(signedIn: boolean): Promise<{ permission: Notif
 
 // The installed app with its notifications on: this phone's notification address, sent with the
 // quote and the order (the app gift needs it). A browser tab, or notifications off: null.
+// The App Store app sends "ios-app:<visitor id>" instead, notifications on or off: Apple doesn't
+// allow a reward for turning notifications on, so there the gift is for ordering from the app.
 export async function appDeviceNow(): Promise<string | null> {
+  if (isNativeApp() || isNativeUa()) return `ios-app:${visitorId()}`;
   if (!isStandalone()) return null;
   try {
     return await currentEndpoint();

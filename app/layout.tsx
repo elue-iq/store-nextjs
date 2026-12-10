@@ -10,6 +10,7 @@ import { ToastProvider } from "@/components/Toast";
 import { AuthProvider } from "@/components/AuthProvider";
 import { StockProvider } from "@/components/StockProvider";
 import { Header } from "@/components/Header";
+import { NativeAppBridge } from "@/components/NativeAppBridge";
 import { Footer } from "@/components/Footer";
 import { ColdBanner } from "@/components/ColdBanner";
 import { GiftBanner } from "@/components/GiftBanner";
@@ -72,6 +73,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <AppGiftProvider>
             <StockProvider>
               <CartProvider>
+                <NativeAppBridge />
                 <Header />
                 <ChromeGate>
                   <ColdBanner />

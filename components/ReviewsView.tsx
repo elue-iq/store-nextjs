@@ -5,11 +5,39 @@ import { ReviewSummary, Stars, type ReviewRow } from "./ReviewStats";
 import { dataClient } from "@/lib/data";
 import { getProduct } from "@/lib/products";
 
-const PUBLIC_FIELDS = ["orderNumber", "delivery", "taste", "comment", "firstName", "flavors", "jars", "createdAt"] as const;
+const PUBLIC_FIELDS = ["orderNumber", "delivery", "taste", "comment", "commentHidden", "firstName", "flavors", "jars", "createdAt"] as const;
 
 const dateOf = (iso: string) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Baghdad", dateStyle: "short" }).format(new Date(iso));
 
-// /reviews: every review, exactly as customers wrote it. No editing, no deleting.
+// «إبلاغ» on a review: tells the team, who hide the comment within 24 hours if it is abusive
+// (Apple, guideline 1.2). Once per review per visit.
+function ReportButton({ orderNumber }: { orderNumber: string }) {
+  const [state, setState] = useState<"idle" | "busy" | "sent" | "failed">("idle");
+  if (state === "sent") return <p className="reviews__reported">وصلنا بلاغكم. نراجعه خلال 24 ساعة.</p>;
+  return (
+    <button
+      type="button"
+      className="link-button reviews__report"
+      disabled={state === "busy"}
+      onClick={async () => {
+        setState("busy");
+        try {
+          const { errors } = await dataClient.mutations.reviewAction({ action: "report", orderNumber }, { authMode: "apiKey" });
+          if (errors?.length) throw new Error(errors[0].message);
+          setState("sent");
+        } catch (err) {
+          console.error("report failed", err);
+          setState("failed");
+        }
+      }}
+    >
+      {state === "failed" ? "ما زبط. جرّبوا مرة ثانية" : "إبلاغ عن تعليق مسيء"}
+    </button>
+  );
+}
+
+// /reviews: every review, exactly as customers wrote it. No editing, no deleting. An abusive
+// comment can be reported, and the team can hide it (the stars stay, and the page says so).
 export function ReviewsView() {
   const [rows, setRows] = useState<ReviewRow[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -67,6 +95,7 @@ export function ReviewsView() {
                   <Stars n={r.delivery} label="التوصيل" />
                 </div>
                 {r.comment && <p className="reviews__comment">{r.comment}</p>}
+                {r.commentHidden && <p className="reviews__hidden">أخفينا هذا التعليق. التقييم باقي كما هو.</p>}
                 {r.flavors && r.flavors.length > 0 && (
                   <p className="reviews__flavors">
                     {r.flavors
@@ -75,6 +104,7 @@ export function ReviewsView() {
                       .join("، ")}
                   </p>
                 )}
+                {r.comment && <ReportButton orderNumber={r.orderNumber} />}
               </li>
             ))}
           </ul>

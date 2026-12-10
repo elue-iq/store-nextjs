@@ -7,6 +7,8 @@ export type ReviewRow = {
   delivery: number;
   taste: number;
   comment?: string | null;
+  commentHidden?: boolean | null;
+  hiddenComment?: string | null;
   firstName: string;
   flavors?: (string | null)[] | null;
   jars?: number | null;

@@ -7005,6 +7005,12 @@ button:not(:disabled):active,
   font-size: 0.92rem;
 }
 
+/* The App Store app: the small line under the notifications question (how to turn them off). */
+.app-welcome__fine {
+  font-size: 0.85rem;
+  opacity: 0.7;
+}
+
 @keyframes app-welcome-fade {
   from {
     opacity: 0;
@@ -7728,4 +7734,26 @@ button.tag-chip {
 /* Test site: the banner above takes the notch space, so the header doesn't add it again. */
 body:has(.stage-banner) .site-header {
   padding-top: 0;
+}
+
+/* The App Store app: its native tab bar has النكهات، السلة and حسابي (components/NativeAppBridge). */
+.native-app .site-header__nav {
+  display: none;
+}
+
+/* A review's comment hidden as abusive, and the report link (components/ReviewsView). */
+.reviews__hidden {
+  font-size: 0.9rem;
+  opacity: 0.7;
+  font-style: italic;
+}
+.reviews__report {
+  font-size: 0.8rem;
+  opacity: 0.6;
+  margin-top: 0.4rem;
+}
+.reviews__reported {
+  font-size: 0.85rem;
+  opacity: 0.75;
+  margin-top: 0.4rem;
 }
