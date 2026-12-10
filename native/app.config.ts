@@ -9,9 +9,12 @@ const live = process.env.APP_VARIANT === "production";
 
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...(config as ExpoConfig),
-  name: live ? "ÉLUE" : "ÉLUE Beta",
+  // Plain letters: the native project and target are named from this (É made the Mac and Expo's
+  // cloud name them differently). What people see is CFBundleDisplayName below.
+  name: live ? "ELUE" : "ELUE Beta",
   ios: {
     ...config.ios,
+    infoPlist: { ...config.ios?.infoPlist, CFBundleDisplayName: live ? "ÉLUE" : "ÉLUE Beta" },
     bundleIdentifier: live ? "com.elueiq.app" : "com.elueiq.app.beta",
   },
   android: {
