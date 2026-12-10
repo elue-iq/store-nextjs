@@ -1,42 +1,42 @@
 # ÉLUE app (React Native + Expo)
 
-The native ÉLUE app for iPhone and Android. It uses the website's own product data and rules
-(`../lib`: products, prices, calories, delivery rules, the logo) and, from step 2, the same
-AWS Amplify backend (accounts, orders, notifications). The website stays as it is.
+The real iPhone / Android app. Same backend, rules and texts as the website (`../lib` is shared).
 
-## Try it on your iPhone (Expo Go)
+## Two apps
+| | App Store | TestFlight |
+|---|---|---|
+| Name | ÉLUE | ÉLUE Beta |
+| Bundle | com.elueiq.app | com.elueiq.app.beta |
+| Backend | live (elue-iq.com) | test site |
+| Build profile | `production` | `beta` |
 
-1. Install **Expo Go** from the App Store on the iPhone.
-2. On the Mac (same Wi-Fi as the iPhone):
+Expo Go always uses the test backend.
 
-   ```bash
-   cd store-nextjs/native
-   npm install
-   npx expo start
-   ```
-
-3. Scan the QR code in the terminal with the iPhone camera. The app opens in Expo Go, and every
-   change reloads by itself.
-
-Expo Go shows the layout left-to-right in a few places (the tab order, the back button): it
-ignores the app's right-to-left setting. The real app (TestFlight / App Store) is right-to-left
-everywhere (`expo-localization` with `forcesRTL` in app.json).
-
-## Done (step 1)
-
-- Native tab bar: الرئيسية، النكهات، السلة، حسابي (with the cart count)
-- Home, «النكهات», each product (photos → printed label, calories, nutrition facts, ingredients,
-  what it contains), cart with quantities, total and the free delivery hint
-- ÉLUE fonts (Cairo, Bodoni Moda), colours and logo; light haptics on taps
-
-## Next
-
-- Step 2: sign-in with WhatsApp (and the App Store reviewer login), placing the order, «طلباتي»,
-  account deletion, native notifications (APNs), the team's prices / discounts / hidden products
-- Step 3: Expo cloud builds → TestFlight and Google Play from GitHub
-
-## Checks
-
-```bash
-npx tsc --noEmit
+## Try it (Expo Go)
 ```
+cd ~/DEV/store-nextjs && git pull
+cd native && npm install && npx expo start
+```
+Notifications need a real build (not Expo Go).
+
+## Build and send to Apple (once per release)
+```
+npm install -g eas-cli
+cd ~/DEV/store-nextjs/native
+eas login                     # Expo account (free)
+eas build -p ios --profile beta --auto-submit         # → TestFlight «ÉLUE Beta»
+eas build -p ios --profile production --auto-submit   # → App Store Connect «ÉLUE»
+```
+The first time, EAS asks to sign in to Apple and creates the certificates and the push key
+setup itself. Before each new upload, raise `ios.buildNumber` in app.json.
+
+## What's in it
+Products, flavors, product pages, cart; sign-in with the WhatsApp code; checkout (saved
+address, Baghdad delivery period, server price, cash on delivery); my orders with status;
+order notifications (opt-in, APNs `apns:<token>`); account deletion; privacy policy.
+
+## Apple notes
+- Reviewer login: 0700 000 2026, code 7473 (no WhatsApp sent; its orders are test orders).
+- No tracking: orders from the app are never sent to Meta (`ELUEApp/` user agent).
+- Notifications are asked only after an order or from حسابي, with no reward (4.5.4, 3.2.2).
+- Account deletion in حسابي (5.1.1(v)). No user reviews shown in the app (1.2 not needed).
