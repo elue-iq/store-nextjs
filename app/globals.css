@@ -2952,7 +2952,7 @@ body:has(.admin-app) .site-footer {
 
 /* Dev copy marker (never shown on the live site). */
 .stage-banner {
-  padding: 0.35rem var(--gutter);
+  padding: calc(env(safe-area-inset-top, 0px) + 0.35rem) var(--gutter) 0.35rem;
   background: var(--ink);
   color: var(--cream);
   font-size: 0.8rem;
@@ -7724,3 +7724,8 @@ button.tag-chip {
 /* حسابي ← حذف الحساب (App Store / Google Play require it) */
 .delete-account__open { display: block; margin: 2rem auto 0; color: var(--muted); font-size: 0.9rem; }
 .delete-account__confirm { background: #a23b2a; border-color: #a23b2a; }
+
+/* Test site: the banner above takes the notch space, so the header doesn't add it again. */
+body:has(.stage-banner) .site-header {
+  padding-top: 0;
+}
