@@ -863,6 +863,9 @@ const isTestOrder = (o: { source?: string | null }) => /(^|\s|&)test=/.test(o.so
 // Purchase → Meta Conversions API, with a time limit (the order is already saved).
 async function reportPurchase(order: OrderRecord, tracking: Tracking, atMs: number): Promise<void> {
   if (isTestOrder(order) || isReviewPhone(order.phone)) return;
+  // Orders from the App Store app are not sent to Meta: Apple counts that as tracking, which needs
+  // its tracking-permission prompt (the app's privacy label says ÉLUE doesn't track).
+  if (/ELUEApp\//.test(tracking.ua ?? "")) return;
   await sendPurchase(
     {
       orderNumber: order.orderNumber,
