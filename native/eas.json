@@ -1,0 +1,26 @@
+{
+  "cli": {
+    "version": ">= 16.0.0",
+    "appVersionSource": "local"
+  },
+  "build": {
+    "beta": {
+      "env": { "APP_VARIANT": "beta" },
+      "distribution": "store",
+      "ios": { "resourceClass": "default" }
+    },
+    "production": {
+      "env": { "APP_VARIANT": "production" },
+      "distribution": "store",
+      "ios": { "resourceClass": "default" }
+    }
+  },
+  "submit": {
+    "beta": {
+      "ios": { "ascAppId": "6845486114", "appleTeamId": "P7QC45R9LQ" }
+    },
+    "production": {
+      "ios": { "ascAppId": "6845467583", "appleTeamId": "P7QC45R9LQ" }
+    }
+  }
+}

@@ -39,6 +39,7 @@
     "amplify/**/handler.ts",
     "amplify/backend.ts",
     ".amplify",
-    "mobile"
+    "mobile",
+    "native"
   ]
 }
