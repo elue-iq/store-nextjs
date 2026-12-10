@@ -5,7 +5,7 @@
 // as a condition for anything, and with no reward for saying yes (Apple 4.5.4, 3.2.2).
 
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import * as Device from "expo-device";
+import Constants, { ExecutionEnvironment } from "expo-constants";
 import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
 import { gql } from "./api";
@@ -18,7 +18,9 @@ Notifications.setNotificationHandler({
   handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
 });
 
-export const pushSupported = () => Platform.OS === "ios" && Device.isDevice;
+// The ÉLUE app itself (a real build, also on the simulator). Not Expo Go: there Apple sends to
+// Expo's own app, not to ÉLUE.
+export const pushSupported = () => Platform.OS === "ios" && Constants.executionEnvironment !== ExecutionEnvironment.StoreClient;
 
 export type PushState = "on" | "off" | "denied" | "unsupported";
 
