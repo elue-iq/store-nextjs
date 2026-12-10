@@ -31,16 +31,9 @@ export async function gql<T = Record<string, unknown>>(query: string, variables:
   return json.data;
 }
 
-// AWSJSON results arrive as a JSON string.
-export function parseJson<T>(v: unknown): T | null {
-  if (v == null) return null;
-  if (typeof v !== "string") return v as T;
-  try {
-    return JSON.parse(v) as T;
-  } catch {
-    return null;
-  }
-}
+// AWSJSON results arrive JSON-encoded more than once (the function returns JSON.stringify(...) and
+// AppSync encodes it again): the website's helper unwraps until it is an object.
+export { parseJsonResult as parseJson } from "@shared/json-result";
 
 export const codeOf = (errors: GqlError[] | undefined) => (errors?.[0]?.message ?? "").split(":")[0].trim();
 export function detailOf(errors: GqlError[] | undefined): string {

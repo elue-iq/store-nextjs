@@ -51,6 +51,8 @@ export default function Account() {
       style={styles.screen}
       contentContainerStyle={styles.content}
       contentInsetAdjustmentBehavior="automatic"
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="interactive"
       refreshControl={
         signedIn ? (
           <RefreshControl

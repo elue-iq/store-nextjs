@@ -7,7 +7,7 @@ import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollVie
 import { DELIVERY_SLOTS, slotDateOptions, type SlotKey } from "@shared/delivery-slot";
 import { PROVINCES } from "@shared/iraq";
 import { getProduct } from "@shared/products";
-import { formatIQD, site } from "@shared/site";
+import { formatIQD, freeDeliveryFor, site } from "@shared/site";
 import { checkDelivery, cleanDelivery, phone2Error, type FieldErrors } from "@shared/validate";
 import { Choice, ErrorText, Field } from "@/components/form";
 import { Login } from "@/components/Login";
@@ -106,7 +106,7 @@ export default function Checkout() {
 
   const subtotal = quote?.subtotal ?? cart.total;
   const discount = quote?.discount ?? 0;
-  const freeDelivery = quote?.freeDelivery ?? false;
+  const freeDelivery = quote?.freeDelivery ?? freeDeliveryFor(cart.jars);
   const fee = freeDelivery ? 0 : (quote?.deliveryFee ?? site.deliveryFee);
   const toPay = (quote?.total ?? cart.total) + fee;
 
@@ -158,7 +158,7 @@ export default function Checkout() {
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={90}>
       <Stack.Screen options={{ title: "إتمام الطلب" }} />
-      <ScrollView ref={scroll} style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" contentInsetAdjustmentBehavior="automatic">
+      <ScrollView ref={scroll} style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" contentInsetAdjustmentBehavior="automatic">
         {!items.length ? (
           <Card>
             <T v="title">السلة فارغة</T>
