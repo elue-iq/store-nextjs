@@ -11,12 +11,11 @@ export function TabStack({ title, homeHeader = true }: { title?: string; homeHea
         headerShadowVisible: false,
         headerTintColor: colors.terracotta,
         headerTitleStyle: { fontFamily: fonts.arSemi, color: colors.ink },
-        headerLargeTitleStyle: { fontFamily: fonts.arBold, color: colors.ink },
         headerBackTitle: "رجوع",
         contentStyle: { backgroundColor: colors.cream },
       }}
     >
-      <Stack.Screen name="index" options={{ title, headerShown: homeHeader, headerLargeTitle: true }} />
+      <Stack.Screen name="index" options={{ title, headerShown: homeHeader, headerLargeTitle: false, headerTitleAlign: "center" }} />
     </Stack>
   );
 }

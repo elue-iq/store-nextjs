@@ -26,6 +26,14 @@ export const ProductVisual = memo(function ProductVisual({ product, height = 180
     );
   }
   // No photo yet (the chocolate line): a tile in the product's own colour, like the website.
+  if (height <= 96) {
+    // Small thumbnail (cart): just the mark in the product's colour.
+    return (
+      <View style={[styles.tile, { height, backgroundColor: product.band, padding: 0 }]}>
+        <Logo width={40} color={colors.cream} />
+      </View>
+    );
+  }
   return (
     <View style={[styles.tile, { height, backgroundColor: product.band }]}>
       <Logo width={64} color={colors.cream} />
