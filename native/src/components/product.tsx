@@ -5,7 +5,7 @@ import { Image } from "expo-image";
 import { Link } from "expo-router";
 import { memo, useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { kcalText, kcalUnitAr, lineOf, type Product } from "@shared/products";
+import { hasKcal, kcalText, kcalUnitAr, lineOf, type Product } from "@shared/products";
 import { formatIQD } from "@shared/site";
 import { useCartActions } from "@/lib/cart";
 import { colors, fonts, radius, siteImage, space } from "@/theme";
@@ -38,15 +38,18 @@ export const ProductVisual = memo(function ProductVisual({ product, height = 180
     <View style={[styles.tile, { height, backgroundColor: product.band }]}>
       <Logo width={64} color={colors.cream} />
       <Text style={styles.tileName}>{product.nameAr}</Text>
-      <Text style={styles.tileKcal}>
-        {kcalText(product)} kcal{lineOf(product) === "chocolate" ? " / 10 g" : ""}
-      </Text>
+      {hasKcal(product) && (
+        <Text style={styles.tileKcal}>
+          {kcalText(product)} kcal{lineOf(product) === "chocolate" ? " / 10 g" : ""}
+        </Text>
+      )}
     </View>
   );
 });
 
 // «38 kcal» with its unit in Arabic underneath.
 export function Kcal({ product, big }: { product: Product; big?: boolean }) {
+  if (!hasKcal(product)) return null;
   return (
     <View style={{ alignItems: "flex-start" }}>
       <Text style={[styles.kcal, big && { fontSize: 34, lineHeight: 42 }]}>{kcalText(product)} kcal</Text>
@@ -131,9 +134,11 @@ export const ProductCard = memo(function ProductCard({ product, href }: { produc
             <T v="label" lines={2} style={styles.cardName}>
               {product.nameAr}
             </T>
-            <Text style={styles.cardKcal}>
-              {kcalText(product)} kcal{lineOf(product) === "chocolate" ? " / 10 g" : ""}
-            </Text>
+            {hasKcal(product) && (
+              <Text style={styles.cardKcal}>
+                {kcalText(product)} kcal{lineOf(product) === "chocolate" ? " / 10 g" : ""}
+              </Text>
+            )}
             <Price product={product} />
           </View>
         </Pressable>

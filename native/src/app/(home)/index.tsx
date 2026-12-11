@@ -5,7 +5,7 @@ import { Image } from "expo-image";
 import { router } from "expo-router";
 import { Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { chocolates, kcalText, sharedPoints, truffles } from "@shared/products";
+import { chocolates, hasKcal, kcalText, sharedPoints, truffles } from "@shared/products";
 import { deliverySteps } from "@shared/site";
 import { ProductCard } from "@/components/product";
 import { Button, Card, Logo, T } from "@/components/ui";
@@ -40,7 +40,7 @@ export default function Home() {
         </T>
         <Button title="اطلب الان" kind="light" onPress={() => router.navigate("/flavors")} style={{ marginTop: space.lg, alignSelf: "flex-start" }} />
         <View style={styles.kcalList}>
-          {onSale(truffles).map((p) => (
+          {onSale(truffles).filter(hasKcal).map((p) => (
             <View key={p.slug} style={styles.kcalRow}>
               <Text style={styles.kcalName}>{p.nameEn}</Text>
               <Text style={styles.kcalNum}>{kcalText(p)} kcal</Text>
