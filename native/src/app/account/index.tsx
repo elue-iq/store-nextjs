@@ -76,7 +76,7 @@ export default function Account() {
           <View>
             <T v="caption">مسجّلين برقم</T>
             <T v="title" en>
-              {formatIraqiMobile(auth.phone)}
+              {`\u202A${formatIraqiMobile(auth.phone)}\u202C`}
             </T>
           </View>
 
