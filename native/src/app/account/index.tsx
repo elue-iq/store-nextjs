@@ -110,8 +110,8 @@ export default function Account() {
 
       <View style={{ marginTop: space.xxl, gap: space.md }}>
         <T v="title">تواصلوا ويانا</T>
-        <Button title={`واتساب \u2066${site.whatsappDisplay}\u2069`} kind="quiet" onPress={() => Linking.openURL(`https://wa.me/${site.whatsappNumber}`)} />
-        <Button title={`إنستغرام \u2066${site.instagramHandle}\u2069`} kind="quiet" onPress={() => Linking.openURL(site.instagramUrl)} />
+        <Button title={`واتساب \u202A${site.whatsappDisplay}\u202C`} kind="quiet" onPress={() => Linking.openURL(`https://wa.me/${site.whatsappNumber}`)} />
+        <Button title={`إنستغرام \u202A${site.instagramHandle}\u202C`} kind="quiet" onPress={() => Linking.openURL(site.instagramUrl)} />
         <Button title="سياسة الخصوصية" kind="quiet" onPress={() => WebBrowser.openBrowserAsync(`${SITE}/privacy`)} />
       </View>
 
