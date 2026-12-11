@@ -5,7 +5,7 @@ import { Image } from "expo-image";
 import { Link } from "expo-router";
 import { memo, useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { kcalText, kcalUnitAr, type Product } from "@shared/products";
+import { kcalText, kcalUnitAr, lineOf, type Product } from "@shared/products";
 import { formatIQD } from "@shared/site";
 import { useCartActions } from "@/lib/cart";
 import { colors, fonts, radius, siteImage, space } from "@/theme";
@@ -39,7 +39,7 @@ export const ProductVisual = memo(function ProductVisual({ product, height = 180
       <Logo width={64} color={colors.cream} />
       <Text style={styles.tileName}>{product.nameAr}</Text>
       <Text style={styles.tileKcal}>
-        {kcalText(product)} kcal{product.kcalPer10g != null ? " / 10 g" : ""}
+        {kcalText(product)} kcal{lineOf(product) === "chocolate" ? " / 10 g" : ""}
       </Text>
     </View>
   );
@@ -132,7 +132,7 @@ export const ProductCard = memo(function ProductCard({ product, href }: { produc
               {product.nameAr}
             </T>
             <Text style={styles.cardKcal}>
-              {kcalText(product)} kcal{product.kcalPer10g != null ? " / 10 g" : ""}
+              {kcalText(product)} kcal{lineOf(product) === "chocolate" ? " / 10 g" : ""}
             </Text>
             <Price product={product} />
           </View>

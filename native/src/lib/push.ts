@@ -1,6 +1,6 @@
-// Order notifications («تأكّد طلبكم», «طلبكم بالطريق»…) and offers, through Apple (APNs).
-// The phone's APNs token is saved on the server as "apns:<token>" (appSubscribe), the same way the
-// website's iPhone app does; the server sends with place-order/apns.ts.
+// Order notifications («تأكّد طلبكم», «طلبكم بالطريق»…) and offers: on iPhone through Apple (APNs),
+// on Android through Google (FCM). The phone's token is saved on the server as "apns:<token>" or
+// "fcm:<token>" (appSubscribe); the server sends with place-order/apns.ts and fcm.ts.
 // Asked only when the customer chooses (after an order, or «تفعيل الإشعارات» in حسابي), never
 // as a condition for anything, and with no reward for saying yes (Apple 4.5.4, 3.2.2).
 
@@ -18,9 +18,22 @@ Notifications.setNotificationHandler({
   handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
 });
 
-// The ÉLUE app itself (a real build, also on the simulator). Not Expo Go: there Apple sends to
-// Expo's own app, not to ÉLUE.
-export const pushSupported = () => Platform.OS === "ios" && Constants.executionEnvironment !== ExecutionEnvironment.StoreClient;
+// The ÉLUE app itself (a real build, also on the simulator). Not Expo Go: there Apple and Google
+// send to Expo's own app, not to ÉLUE.
+export const pushSupported = () =>
+  (Platform.OS === "ios" || Platform.OS === "android") && Constants.executionEnvironment !== ExecutionEnvironment.StoreClient;
+
+// Android shows notifications in a channel; created once (the server sends to "default").
+let channelReady: Promise<unknown> | null = null;
+function androidChannel() {
+  if (Platform.OS !== "android") return Promise.resolve();
+  channelReady ??= Notifications.setNotificationChannelAsync("default", {
+    name: "الطلبات والعروض",
+    importance: Notifications.AndroidImportance.HIGH, // the phone's own notification sound
+  }).catch(() => undefined);
+  return channelReady;
+}
+const prefix = () => (Platform.OS === "ios" ? "apns" : "fcm");
 
 export type PushState = "on" | "off" | "denied" | "unsupported";
 
@@ -33,12 +46,20 @@ export async function pushState(): Promise<PushState> {
 }
 
 async function save(signedIn: boolean): Promise<boolean> {
+  await androidChannel();
   const { data: token } = await Notifications.getDevicePushTokenAsync();
   if (!token || typeof token !== "string") return false;
   const key = `${token}|${signedIn ? "in" : "out"}`;
   await gql(
     `mutation($endpoint:String!,$p256dh:String!,$authKey:String!,$device:String,$installed:Boolean,$visitor:String){appSubscribe(endpoint:$endpoint,p256dh:$p256dh,authKey:$authKey,device:$device,installed:$installed,visitor:$visitor)}`,
-    { endpoint: `apns:${token}`, p256dh: "apns", authKey: "apns", device: "iPhone", installed: true, visitor: await visitorId() },
+    {
+      endpoint: `${prefix()}:${token}`,
+      p256dh: prefix(),
+      authKey: prefix(),
+      device: Platform.OS === "ios" ? "iPhone" : "Android",
+      installed: true,
+      visitor: await visitorId(),
+    },
     signedIn ? "user" : "key",
   );
   await AsyncStorage.setItem(SAVED, key);
@@ -48,6 +69,7 @@ async function save(signedIn: boolean): Promise<boolean> {
 // From a tap: asks iOS (the system question appears once), then saves this phone.
 export async function turnOn(signedIn: boolean): Promise<PushState> {
   if (!pushSupported()) return "unsupported";
+  await androidChannel(); // Android 13+ asks only once a channel exists
   const { status } = await Notifications.requestPermissionsAsync({ ios: { allowAlert: true, allowBadge: false, allowSound: true } });
   if (status !== "granted") return status === "denied" ? "denied" : "off";
   await AsyncStorage.removeItem(OFF);

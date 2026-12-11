@@ -86,6 +86,17 @@ for (const fn of [backend.placeOrder, backend.submitReview, backend.customers]) 
 }
 backend.customers.addEnvironment("APNS_KEY_PARAM", apnsKeyParam);
 
+// The Android app from Google Play (native/): its notifications go through Google (FCM) with the
+// secret FCM_KEY (the Firebase service account file), read at runtime from the same folder
+// (place-order/fcm.ts; its name is derived from APNS_KEY's: no extra variable). Until it is set,
+// the Android app gets no notifications and nothing else changes.
+const fcmKeyParam = `/amplify/shared/${process.env.AWS_APP_ID ?? "unknown"}/FCM_KEY`;
+for (const fn of [backend.placeOrder, backend.submitReview, backend.customers]) {
+  fn.resources.lambda.addToRolePolicy(
+    new PolicyStatement({ actions: ["ssm:GetParameter"], resources: [`arn:aws:ssm:${Stack.of(fn.resources.lambda).region}:${Stack.of(fn.resources.lambda).account}:parameter${fcmKeyParam}`] }),
+  );
+}
+
 // customers reads the signed-in customer's WhatsApp number from the login record.
 backend.customers.addEnvironment("USER_POOL_ID", userPool.userPoolId);
 backend.customers.resources.lambda.addToRolePolicy(

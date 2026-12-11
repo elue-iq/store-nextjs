@@ -17,10 +17,12 @@ export type Quote = {
   coupon: { code: string; ok: boolean; label?: string; error?: string | null } | null;
 };
 
-// The App Store app sends "ios-app:<visitor id>": its first order gets the app's free delivery
-// (place-order appGiftProblem). Not tied to notifications (Apple 3.2.2).
+// The store apps send "ios-app:<visitor id>" / "android-app:<visitor id>": the first order gets the
+// app's free delivery (place-order appGiftProblem). Not tied to notifications (Apple 3.2.2).
 export async function appDevice(): Promise<string | undefined> {
-  return Platform.OS === "ios" ? `ios-app:${await visitorId()}` : undefined;
+  if (Platform.OS === "ios") return `ios-app:${await visitorId()}`;
+  if (Platform.OS === "android") return `android-app:${await visitorId()}`;
+  return undefined;
 }
 
 export async function getQuote(items: { slug: string; qty: number }[], signedIn: boolean, couponCode?: string): Promise<Quote | null> {

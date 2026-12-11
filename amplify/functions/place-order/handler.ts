@@ -27,6 +27,7 @@ import { normalizeIraqiMobile } from "../../../lib/phone";
 import { buildOrderMessage, sendToTelegram } from "../../../lib/telegram";
 import { isReviewPhone } from "../../../lib/review-login";
 import { apnsTokenOk, isApnsEndpoint } from "./apns";
+import { fcmTokenOk, isFcmEndpoint } from "./fcm";
 import { newOrderPush, type PushMessage } from "../../../lib/push";
 import { sendPush } from "./push";
 import { eatixConfig, eatixFields, sendOrder, toEatixOrder } from "../../../lib/eatix";
@@ -1052,8 +1053,9 @@ const appGiftOn = () => !PRODUCTION || site.appGift.enabled;
 // 3. within `days` of the customer's first gift (kept per WhatsApp number: reinstalling the
 //    app never restarts it). «Once per customer» is the coupon's own rule (perCustomer 1).
 type AppGiftProblem = "not_app" | "no_push" | "expired";
-// The App Store app sends "ios-app:<visitor id>" instead of a notification address (lib/app-push.ts).
-const IOS_APP = "ios-app:";
+// The store apps send "ios-app:<visitor id>" (App Store) or "android-app:<visitor id>" (Google
+// Play) instead of a notification address (lib/app-push.ts, native/src/lib/orders.ts).
+const STORE_APP = /^(ios|android)-app:/;
 const APP_GIFT_MS = site.appGift.days * 24 * 60 * 60 * 1000;
 const APP_GIFT_TEXT: Record<AppGiftProblem, string> = {
   not_app: "التوصيل المجاني هدية لمن ينزّل تطبيق ÉLUE ويفعّل الإشعارات. الطلب لازم يكون من التطبيق: elue-iq.com/app.",
@@ -1070,11 +1072,11 @@ async function appGiftStart(phone: string): Promise<number | null> {
 async function appGiftProblem(owner: string | null, device: string | null, phone: string | null): Promise<AppGiftProblem | null> {
   if (!device) return "not_app";
   let start: number;
-  if (device.startsWith(IOS_APP)) {
+  if (STORE_APP.test(device)) {
     // The App Store app: Apple doesn't allow a reward for turning on notifications (guideline
     // 3.2.2), so there the gift is for ordering from the app, without notifications. The proof is
     // the app's first open (AppStart, saved by appGiftStatus, which only the installed app calls).
-    const opened = await appStartOf(device.slice(IOS_APP.length));
+    const opened = await appStartOf(device.replace(STORE_APP, ""));
     if (opened === null) return "not_app";
     start = opened;
   } else {
@@ -1165,13 +1167,15 @@ async function appSubscribe(event: {
   const visitor = /^[A-Za-z0-9-]{8,64}$/.test(String(a.visitor ?? "")) ? String(a.visitor) : null;
   const endpoint = String(a.endpoint ?? "").trim();
   // The iPhone app from the App Store saves its APNs token as "apns:<token>" (lib/native-push.ts).
-  const native = isApnsEndpoint(endpoint);
+  // The Android app from Google Play saves its FCM token as "fcm:<token>".
+  const native = isApnsEndpoint(endpoint) || isFcmEndpoint(endpoint);
   let host = "";
   try {
     const u = new URL(endpoint);
     host = u.protocol === "https:" ? u.hostname : "";
   } catch {}
-  if (native ? !apnsTokenOk(endpoint.slice("apns:".length)) : !host || !PUSH_HOST.test(host) || endpoint.length > 1000) throw new Error("bad_endpoint");
+  const nativeOk = isApnsEndpoint(endpoint) ? apnsTokenOk(endpoint.slice("apns:".length)) : fcmTokenOk(endpoint.slice("fcm:".length));
+  if (native ? !nativeOk : !host || !PUSH_HOST.test(host) || endpoint.length > 1000) throw new Error("bad_endpoint");
   const p256dh = String(a.p256dh ?? "").trim().slice(0, 200);
   const authKey = String(a.authKey ?? "").trim().slice(0, 100);
   if (!p256dh || !authKey) throw new Error("bad_keys");
@@ -1221,7 +1225,7 @@ async function appSubscribe(event: {
   let expired = false;
   // Not in the App Store app (apns:): Apple doesn't allow a reward for turning notifications on;
   // its gift comes from ordering in the app instead (appGiftProblem).
-  if (appGiftOn() && a.installed && saved && !saved.giftSentAt && !endpoint.startsWith("apns:")) {
+  if (appGiftOn() && a.installed && saved && !saved.giftSentAt && !native) {
     const phone = owner ? await customerPhone(identity) : null;
     const starts = [Date.now(), await appStartOf(visitor), phone ? await appGiftStart(phone) : null].filter((n): n is number => n !== null);
     const endsAt = Math.min(...starts) + APP_GIFT_MS;

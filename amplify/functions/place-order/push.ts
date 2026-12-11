@@ -7,6 +7,7 @@ import webpush from "web-push";
 import { GetParameterCommand, SSMClient } from "@aws-sdk/client-ssm";
 import { PUSH_SUBJECT, VAPID_PUBLIC_KEY, type PushMessage } from "../../../lib/push";
 import { isApnsEndpoint, sendApns } from "./apns";
+import { isFcmEndpoint, sendFcm } from "./fcm";
 
 const TIMEOUT_MS = 4000;
 let keyCache: { value: string | null; at: number } | null = null;
@@ -36,17 +37,22 @@ export type PushResult = { sent: number; failed: number; gone: string[]; noKey?:
 
 // Sends one message to every phone. Phones that unsubscribed or reinstalled answer 404/410:
 // their ids come back in `gone`, so the caller removes them.
-// The iPhone app from the App Store ("apns:<token>") goes through Apple instead (apns.ts).
+// The iPhone app from the App Store ("apns:<token>") goes through Apple (apns.ts), the Android app
+// from Google Play ("fcm:<token>") through Google (fcm.ts).
 export async function sendPush(targets: PushTarget[], msg: PushMessage): Promise<PushResult> {
   const apple = targets.filter((t) => isApnsEndpoint(t.endpoint));
-  const web = targets.filter((t) => !isApnsEndpoint(t.endpoint));
-  const [a, w] = await Promise.all([sendApns(apple, msg), sendWebPush(web, msg)]);
+  const android = targets.filter((t) => isFcmEndpoint(t.endpoint));
+  const web = targets.filter((t) => !isApnsEndpoint(t.endpoint) && !isFcmEndpoint(t.endpoint));
+  const [a, g, w] = await Promise.all([sendApns(apple, msg), sendFcm(android, msg), sendWebPush(web, msg)]);
   return {
-    sent: a.sent + w.sent,
-    failed: a.failed + w.failed,
-    gone: [...a.gone, ...w.gone],
+    sent: a.sent + g.sent + w.sent,
+    failed: a.failed + g.failed + w.failed,
+    gone: [...a.gone, ...g.gone, ...w.gone],
     // «no key» only when nothing could be sent for lack of a key.
-    noKey: (apple.length ? Boolean(a.noKey) : true) && (web.length ? Boolean(w.noKey) : true) && targets.length > 0 ? true : undefined,
+    noKey:
+      (apple.length ? Boolean(a.noKey) : true) && (android.length ? Boolean(g.noKey) : true) && (web.length ? Boolean(w.noKey) : true) && targets.length > 0
+        ? true
+        : undefined,
   };
 }
 

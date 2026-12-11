@@ -42,7 +42,7 @@ export function NotifyAsk() {
             نبلغكم بحالة طلبكم؟
           </T>
           <T v="small" style={{ textAlign: "center" }}>
-            إشعار لمن يتأكد طلبكم، ولمن يطلع بالطريق، ولمن يوصل. وأحياناً عروضنا. تكدرون توقفونها من حسابي بأي وقت.
+            استمتعوا بالعروض من خلال تفعيل الاشعارات
           </T>
           <Button title="فعّلوا الإشعارات" onPress={() => void close(true)} style={{ alignSelf: "stretch", marginTop: space.lg }} />
           <Button title="مو هسه" kind="quiet" onPress={() => void close(false)} style={{ alignSelf: "stretch" }} />

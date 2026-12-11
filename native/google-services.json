@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "4485656057",
+    "project_id": "elue-9a50f",
+    "storage_bucket": "elue-9a50f.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:4485656057:android:21577af5250ebc9c7e2128",
+        "android_client_info": {
+          "package_name": "com.elueiq.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB4tiG8f1NEi6SM_sJ7tvzjmu9p7cSyNQM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:4485656057:android:6ece3ff42e39b1f47e2128",
+        "android_client_info": {
+          "package_name": "com.elueiq.app.beta"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB4tiG8f1NEi6SM_sJ7tvzjmu9p7cSyNQM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

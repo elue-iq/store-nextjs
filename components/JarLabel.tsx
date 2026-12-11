@@ -68,7 +68,7 @@ function ChocTile({ product, size }: { product: Product; size: "card" | "large" 
       </span>
       <span className="choc-tile__name">{product.nameAr}</span>
       <span className="choc-tile__kcal" dir="ltr">
-        <strong>{product.kcalPer10g}</strong> kcal / 10 g
+        <strong>{kcalText(product)}</strong> kcal / 10 g
       </span>
     </div>
   );
