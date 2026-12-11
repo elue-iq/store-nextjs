@@ -3,7 +3,7 @@
 
 import { Image } from "expo-image";
 import { router } from "expo-router";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { chocolates, kcalText, sharedPoints, truffles } from "@shared/products";
 import { deliverySteps } from "@shared/site";
@@ -19,7 +19,8 @@ export default function Home() {
     <View style={{ flex: 1, backgroundColor: colors.cream }}>
     {/* «automatic»: starts below the clock and ends above the tab bar. */}
     <ScrollView style={styles.screen} contentContainerStyle={{ paddingBottom: space.xxxl }} contentInsetAdjustmentBehavior="automatic">
-      <View style={[styles.top, { paddingTop: space.sm }]}>
+      {/* iPhone moves the page below the clock itself («automatic»); Android needs the room added. */}
+      <View style={[styles.top, { paddingTop: space.sm + (Platform.OS === "android" ? insets.top : 0) }]}>
         <Logo width={92} />
       </View>
 
