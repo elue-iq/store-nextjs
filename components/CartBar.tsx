@@ -59,13 +59,12 @@ function useCartDeal(active: boolean): { deal: CartDeal | null; pending: boolean
   return { deal: enabled ? dealOf(quote) : null, pending: Boolean(couponCode) && (!appChecked || (loading && !quote)) };
 }
 
-const jarsWord = (left: number) => (left === 1 ? "علبة وحدة" : left === 2 ? "علبتين" : `${left} علب`);
-
 // «أضيفوا علبة وحدة» … the same wording as the cart page; with a coupon, what it gives.
-export function FreeDeliveryProgress({ jars, deal = null, pending = false }: { jars: number; deal?: CartDeal | null; pending?: boolean }) {
-  const need = site.freeDeliveryMinJars;
-  const left = need - jars;
-  const done = Boolean(deal?.free) || freeDeliveryFor(jars);
+// amount: the products' total at the customer's prices (free delivery from site.freeDeliveryMinIQD).
+export function FreeDeliveryProgress({ amount, deal = null, pending = false }: { amount: number; deal?: CartDeal | null; pending?: boolean }) {
+  const need = site.freeDeliveryMinIQD;
+  const left = Math.max(0, need - amount);
+  const done = Boolean(deal?.free) || freeDeliveryFor(amount);
   const extra = deal && deal.label && deal.label !== "توصيل مجاني" ? deal.label : "";
   const appGift = useAppGift();
   const until = deal?.app && appGift.running && appGift.clock ? appGift.clock.endsAt : 0;
@@ -92,14 +91,15 @@ export function FreeDeliveryProgress({ jars, deal = null, pending = false }: { j
             </p>
           )}
           <p>
-            أضيفوا <strong>{jarsWord(left)}</strong> ويصير التوصيل مجاني
+            أضيفوا <strong>{formatIQD(left)}</strong> ويصير التوصيل مجاني
           </p>
         </>
       )}
-      {!(done && deal?.free && !freeDeliveryFor(jars)) && (
+      {!(done && deal?.free && !freeDeliveryFor(amount)) && (
         <span className="free-progress__steps" aria-hidden="true">
-          {Array.from({ length: need }, (_, i) => (
-            <i key={i} className={i < jars || done ? "is-on" : undefined} />
+          {/* Three steps of 15,000 (one truffle jar each, or any mix of products). */}
+          {Array.from({ length: 3 }, (_, i) => (
+            <i key={i} className={done || amount >= ((i + 1) * need) / 3 ? "is-on" : undefined} />
           ))}
         </span>
       )}
@@ -118,7 +118,7 @@ export function CartBar() {
     <>
       <div className="cart-bar-space" aria-hidden="true" />
       <div className="cart-bar">
-        <FreeDeliveryProgress jars={cart.count} deal={deal} pending={pending} />
+        <FreeDeliveryProgress amount={total} deal={deal} pending={pending} />
         <Link href="/order" className="cart-bar__go">
           <span className="cart-bar__count">{cart.count}</span>
           <span className="cart-bar__label">عرض السلة</span>

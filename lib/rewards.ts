@@ -75,7 +75,7 @@ export type RewardProblem = "inactive" | "not_started" | "ended" | "points" | "n
 // Why this reward can't be used on this cart now (null = it can).
 export function rewardProblem(
   r: Reward | null | undefined,
-  ctx: { now: Date; balance: number; lines: { slug: string; qty: number }[] },
+  ctx: { now: Date; balance: number; lines: { slug: string; qty: number; price?: number }[] },
 ): RewardProblem | null {
   if (!r || r.active === false) return "inactive";
   if (r.startsAt && ctx.now < new Date(r.startsAt)) return "not_started";
@@ -85,7 +85,7 @@ export function rewardProblem(
   if (!jars) return "empty_cart";
   if (needsProduct(r.kind as RewardKind) && !ctx.lines.some((l) => l.slug === r.slug && l.qty > 0)) return "needs_product";
   if (r.minJars && jars < r.minJars) return "min_jars";
-  if (r.kind === "FREE_DELIVERY" && freeDeliveryFor(jars)) return "already_free";
+  if (r.kind === "FREE_DELIVERY" && freeDeliveryFor(ctx.lines.reduce((n, l) => n + (l.price ?? 0) * l.qty, 0))) return "already_free";
   return null;
 }
 

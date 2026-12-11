@@ -25,8 +25,8 @@ export default function CartScreen() {
     );
   }
 
-  const free = freeDeliveryFor(cart.jars);
-  const hint = freeDeliveryHint(cart.jars);
+  const free = freeDeliveryFor(cart.total);
+  const hint = freeDeliveryHint(cart.total);
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content} contentInsetAdjustmentBehavior="automatic">

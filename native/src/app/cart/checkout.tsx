@@ -106,7 +106,7 @@ export default function Checkout() {
 
   const subtotal = quote?.subtotal ?? cart.total;
   const discount = quote?.discount ?? 0;
-  const freeDelivery = quote?.freeDelivery ?? freeDeliveryFor(cart.jars);
+  const freeDelivery = quote?.freeDelivery ?? freeDeliveryFor(cart.total);
   const fee = freeDelivery ? 0 : (quote?.deliveryFee ?? site.deliveryFee);
   const toPay = (quote?.total ?? cart.total) + fee;
 

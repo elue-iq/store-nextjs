@@ -579,9 +579,9 @@ async function placeOrderHandler(event: PlaceOrderEvent) {
   if (!lines.length) throw new Error("empty_cart");
   const jars = lines.reduce((n, l) => n + l.qty, 0);
   if (!isTeam && jars > ORDER_RULES.maxJarsPerOrder) throw new Error(`too_many_jars:${ORDER_RULES.maxJarsPerOrder}`);
-  // Free delivery for larger orders (site.freeDeliveryMinJars jars or more), unless the fee was prepaid.
-  // Wholesale: the team decides the delivery fee itself.
-  if (!wholesale && !deliveryPaid && freeDeliveryFor(jars)) freeDelivery = true;
+  // Free delivery for larger orders (products of site.freeDeliveryMinIQD or more, at the prices
+  // charged, before a code), unless the fee was prepaid. Wholesale: the team decides the fee.
+  if (!wholesale && !deliveryPaid && freeDeliveryFor(lines.reduce((n, l) => n + priceOf(l.product.slug) * l.qty, 0))) freeDelivery = true;
 
   // Coupon, credit and affiliate campaign. A code that can't be used stops the order with
   // the reason (the checkout already showed it), so nobody pays more than they expected.
@@ -592,7 +592,7 @@ async function placeOrderHandler(event: PlaceOrderEvent) {
   if (rewardId) {
     reward = (await client.models.Reward.get({ id: rewardId })).data ?? null;
     const balance = (await pointsOf(phone, history)).balance;
-    const problem = rewardProblem(reward, { now: new Date(), balance, lines: lines.map((l) => ({ slug: l.product.slug, qty: l.qty })) });
+    const problem = rewardProblem(reward, { now: new Date(), balance, lines: lines.map((l) => ({ slug: l.product.slug, qty: l.qty, price: priceOf(l.product.slug) })) });
     if (problem) throw new Error(`reward:${rewardProblemText(problem, reward, balance, flavorName)}`);
   }
   const deal = await findDeal({
@@ -1476,7 +1476,7 @@ async function quote(event: { identity: unknown; arguments: QuoteArgs }) {
   const history = phone ? await historyFor(phone) : null;
   // Loyalty: the customer's balance and every live reward, with whether it works on this cart.
   const points = phone && history ? await pointsOf(phone, history) : null;
-  const cartLines = lines.map((l) => ({ slug: l.product.slug, qty: l.qty }));
+  const cartLines = lines.map((l) => ({ slug: l.product.slug, qty: l.qty, price: l.price }));
   const now = new Date();
   const rewards = points
     ? (await liveRewards()).map((r) => {
