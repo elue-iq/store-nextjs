@@ -21,7 +21,8 @@ export type ProductSlug =
   | "choc-dark-hazelnut"
   | "choc-dark-raisin-cardamom"
   | "choc-milk-mango-almond"
-  | "choc-milk-sweet-sour";
+  | "choc-milk-sweet-sour"
+  | "choc-mix";
 
 // A product line: the truffles (the jars) or the chocolate line.
 export type ProductLine = "truffle" | "chocolate";
@@ -410,6 +411,26 @@ export const products: Product[] = [
     },
     nutrition: null,
   },
+  // A mixed chocolate pack (Sadeq, 11 Dec 2026): pieces of the chocolate flavors, 6,000 IQD like
+  // the others. Calories and allergens come from the flavors inside (kcalText, mixParts).
+  // CONFIRM: which flavors go in it (assumed all five) and its pack weight.
+  {
+    slug: "choc-mix",
+    line: "chocolate",
+    packG: CHOC_PACK_G,
+    nameEn: "Chocolate · Mix",
+    nameAr: "ميكس شوكولات",
+    kcalPerPiece: null,
+    price: CHOC_PRICE,
+    band: "#5F6A55",
+    taste: "تشكيلة من نكهات الشوكولاتة في علبة واحدة",
+    points: [],
+    ingredients: ["دارك شوكولات", "دارك شوكولات بالبندق", "دارك شوكولات بالزبيب والهيل", "ملك شوكولات بالمانجا واللوز", "ملك شوكولات حامض حلو"],
+    allergens: [],
+    image: null,
+    nutrition: null,
+    mixOf: ["choc-dark", "choc-dark-hazelnut", "choc-dark-raisin-cardamom", "choc-milk-mango-almond", "choc-milk-sweet-sour"],
+  },
 ];
 
 // Points that are true for every flavor.
@@ -445,8 +466,10 @@ export const sameLine = (p: Product) => products.filter((x) => x.slug !== p.slug
 export function kcalText(p: Product): string {
   if (p.kcalPerPiece != null) return String(p.kcalPerPiece);
   if (p.kcalPer10g != null) return String(p.kcalPer10g);
+  // A mixed pack of the chocolate line: the range per 10 g of the flavors inside.
+  const choc = lineOf(p) === "chocolate";
   const ks = mixParts(p)
-    .map((x) => x.kcalPerPiece)
+    .map((x) => (choc ? x.kcalPer10g : x.kcalPerPiece))
     .filter((k): k is number => k != null);
   if (!ks.length) return "";
   const lo = Math.min(...ks);
@@ -455,5 +478,7 @@ export function kcalText(p: Product): string {
 }
 
 // The words after the number: a flavor's is an average; a mixed jar's depends on the piece.
-export const kcalUnitEn = (p: Product) => (p.kcalPer10g != null ? "per 10 g" : isMix(p) ? "per piece, by flavor" : "average piece");
-export const kcalUnitAr = (p: Product) => (p.kcalPer10g != null ? "سعرة لكل 10 غ" : isMix(p) ? "سعرات القطعة حسب النكهة" : "متوسط سعرات القطعة");
+export const kcalUnitEn = (p: Product) =>
+  p.kcalPer10g != null ? "per 10 g" : isMix(p) ? (lineOf(p) === "chocolate" ? "per 10 g, by flavor" : "per piece, by flavor") : "average piece";
+export const kcalUnitAr = (p: Product) =>
+  p.kcalPer10g != null ? "سعرة لكل 10 غ" : isMix(p) ? (lineOf(p) === "chocolate" ? "سعرة لكل 10 غ حسب النكهة" : "سعرات القطعة حسب النكهة") : "متوسط سعرات القطعة";
