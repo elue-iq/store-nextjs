@@ -2,7 +2,7 @@
 
 import { Link } from "expo-router";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { chocolates, kcalText, kcalUnitAr, nutNote, truffles, type Product } from "@shared/products";
+import { chocolates, hasKcal, kcalText, kcalUnitAr, nutNote, truffles, type Product } from "@shared/products";
 import { AddToCart, Price, ProductVisual } from "@/components/product";
 import { Card, T, tap } from "@/components/ui";
 import { colors, fonts, space } from "@/theme";
@@ -56,9 +56,11 @@ function Row({ p }: { p: Product }) {
               {p.nameAr}
             </T>
             <Text style={styles.en}>{p.nameEn}</Text>
-            <Text style={styles.kcal}>
-              {kcalText(p)} kcal <Text style={styles.kcalUnit}>{kcalUnitAr(p)}</Text>
-            </Text>
+            {hasKcal(p) && (
+              <Text style={styles.kcal}>
+                {kcalText(p)} kcal <Text style={styles.kcalUnit}>{kcalUnitAr(p)}</Text>
+              </Text>
+            )}
             <Price product={p} />
           </View>
         </Pressable>

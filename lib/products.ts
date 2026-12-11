@@ -16,6 +16,10 @@ export type ProductSlug =
   | "hazelnut"
   | "peanut-butter"
   | "mix"
+  // New truffle flavors (Sadeq, 11 Dec 2026): calories not calculated yet, so none shown.
+  | "cardamom-raisin"
+  | "milk-mango"
+  | "cinnamon"
   // The chocolate line (5 Dec 2026): plain chocolate recipes, not the truffles.
   | "choc-dark"
   | "choc-dark-hazelnut"
@@ -253,6 +257,52 @@ export const products: Product[] = [
       containsAr: "صويا، فول سوداني.",
     },
   },
+  // ---- New truffle flavors (Sadeq, 11 Dec 2026) ------------------------------------------
+  // Calories and nutrition not calculated yet: kcalPerPiece and nutrition stay null, so no
+  // number, label or calorie claim is shown for them (hasKcal). Fill both in once calculated.
+  // CONFIRM: allergens (assumed: dark chocolate = soy; milk chocolate = milk, soy), photos.
+  {
+    slug: "cardamom-raisin",
+    nameEn: "Cardamom & Raisin",
+    nameAr: "شوكولاتة داكنة بالهيل والزبيب",
+    kcalPerPiece: null,
+    price: PRICE,
+    band: "#6B5A45",
+    taste: "طعم الشوكولاتة الداكنة مع الهيل والزبيب",
+    points: [],
+    ingredients: ["شوكولاتة داكنة", "هيل", "زبيب"],
+    allergens: ["soy"],
+    image: null,
+    nutrition: null,
+  },
+  {
+    slug: "milk-mango",
+    nameEn: "Milk Chocolate Mango",
+    nameAr: "شوكولاتة بالحليب بالمانجو",
+    kcalPerPiece: null,
+    price: PRICE,
+    band: "#9A6A2E",
+    taste: "طعم الشوكولاتة بالحليب مع المانجو",
+    points: [],
+    ingredients: ["شوكولاتة بالحليب", "مانجو"],
+    allergens: ["milk", "soy"],
+    image: null,
+    nutrition: null,
+  },
+  {
+    slug: "cinnamon",
+    nameEn: "Cinnamon",
+    nameAr: "شوكولاتة داكنة بالقرفة",
+    kcalPerPiece: null,
+    price: PRICE,
+    band: "#874A32",
+    taste: "طعم الشوكولاتة الداكنة مع القرفة",
+    points: [],
+    ingredients: ["شوكولاتة داكنة", "قرفة"],
+    allergens: ["soy"],
+    image: null,
+    nutrition: null,
+  },
   {
     slug: "mix",
     nameEn: "Mix",
@@ -262,7 +312,7 @@ export const products: Product[] = [
     // CONFIRM: no printed label yet; a sage from the brand palette.
     band: "#5F6A55",
     // CONFIRM: assumes one jar holds pieces of all four flavors.
-    taste: "تشكيلة من نكهاتنا الأربع في علبة واحدة",
+    taste: "تشكيلة من أربع نكهات في علبة واحدة",
     points: [],
     ingredients: ["شوكولاتة داكنة", "جزر", "شوكولاتة داكنة بالبندق", "شوكولاتة داكنة بالفول السوداني"],
     allergens: [],
@@ -442,7 +492,7 @@ export const sharedPoints = [
 ];
 
 // Flavors that contain nuts, for the allergy note.
-export const nutNote = "تحتوي جميع النكهات على الصويا. الجزر: حليب، جوز، جوز الهند. البندق: مكسرات (بندق). الفول السوداني: فول سوداني.";
+export const nutNote = "تحتوي جميع النكهات على الصويا. الجزر: حليب، جوز، جوز الهند. البندق: مكسرات (بندق). الفول السوداني: فول سوداني. بالحليب بالمانجو: حليب.";
 
 export function getProduct(slug: string): Product | undefined {
   return products.find((p) => p.slug === slug);
@@ -476,6 +526,12 @@ export function kcalText(p: Product): string {
   const hi = Math.max(...ks);
   return lo === hi ? String(lo) : `${lo}–${hi}`;
 }
+
+// False while a flavor's calories aren't calculated yet: show no number and no calorie claim.
+export const hasKcal = (p: Product) => kcalText(p) !== "";
+
+// The shared points for this product: without calculated calories, no calorie claim.
+export const sharedPointsFor = (p: Product) => (hasKcal(p) ? sharedPoints : sharedPoints.filter((x) => !x.includes("السعرات")));
 
 // The words after the number: a flavor's is an average; a mixed jar's depends on the piece.
 export const kcalUnitEn = (p: Product) =>

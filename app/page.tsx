@@ -1,7 +1,7 @@
 import Image from "next/image";
 import { Listed, ProductPrice } from "@/components/ProductPrice";
 import Link from "next/link";
-import { chocolates, kcalText, nutNote, sharedPoints, truffles } from "@/lib/products";
+import { chocolates, hasKcal, kcalText, nutNote, sharedPoints, truffles } from "@/lib/products";
 import { formatIQD, site, siteUrl } from "@/lib/site";
 import { JarLabel } from "@/components/JarLabel";
 import { AddToCartButton } from "@/components/AddToCart";
@@ -65,7 +65,7 @@ export default function Home() {
           </div>
 
           <ul className="hero__flavors" aria-label="النكهات وسعرات القطعة">
-            {truffles.map((p) => (
+            {truffles.filter(hasKcal).map((p) => (
               <Listed key={p.slug} slug={p.slug}>
                 <li>
                   <Link href={`/products/${p.slug}`} dir="ltr">

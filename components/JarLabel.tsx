@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { kcalText, kcalUnitEn, type Product } from "@/lib/products";
+import { hasKcal, kcalText, kcalUnitEn, type Product } from "@/lib/products";
 import { Logo } from "./Logo";
 
 // Product visual.
@@ -19,9 +19,11 @@ export function JarLabel({
   if (product.line === "chocolate" && !product.image) return <ChocTile product={product} size={size} />;
   const band = (
     <div className="jar-label__band" dir="ltr">
-      <span className="jar-label__kcal">
-        <strong>{kcalText(product)} kcal</strong> <span>{kcalUnitEn(product)}</span>
-      </span>
+      {hasKcal(product) && (
+        <span className="jar-label__kcal">
+          <strong>{kcalText(product)} kcal</strong> <span>{kcalUnitEn(product)}</span>
+        </span>
+      )}
       <span className="jar-label__sugar">No added sugar</span>
     </div>
   );

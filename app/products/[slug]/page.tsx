@@ -4,7 +4,7 @@ import Image from "next/image";
 import { ProductGallery } from "@/components/ProductGallery";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getProduct, kcalText, kcalUnitAr, kcalUnitEn, lineOf, mixParts, products, sameLine, sharedPoints } from "@/lib/products";
+import { getProduct, hasKcal, kcalText, kcalUnitAr, kcalUnitEn, lineOf, mixParts, products, sameLine, sharedPointsFor } from "@/lib/products";
 import { formatIQD, siteUrl } from "@/lib/site";
 import { JarLabel } from "@/components/JarLabel";
 import { ProductBuyBox } from "@/components/AddToCart";
@@ -34,7 +34,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     };
   }
   const title = `${product.nameEn} Truffles`;
-  const description = product.nutrition
+  const description = !hasKcal(product)
+    ? `${product.nameAr}: ${product.taste}. ${formatIQD(product.price)} للعلبة.`
+    : product.nutrition
     ? `${product.nameAr}: ${kcalText(product)} سعرة حرارية في المتوسط لكل قطعة، بلا سكر مضاف. ${formatIQD(product.price)} للعلبة.`
     : `${product.nameAr}: ${product.taste}، ${kcalText(product)} سعرة حرارية للقطعة حسب النكهة، بلا سكر مضاف. ${formatIQD(product.price)} للعلبة.`;
   const images = product.image ? [{ url: product.image, width: 1400, height: 1400, alt: `ÉLUE ${product.nameEn}` }] : undefined;
@@ -149,7 +151,7 @@ export default async function ProductPage({ params }: Props) {
     name: `ÉLUE ${product.nameEn} Chocolate Truffles`,
     alternateName: product.nameAr,
     image: product.image ? `${siteUrl()}${product.image}` : undefined,
-    description: `${product.taste}. ${kcalText(product)} kcal ${kcalUnitEn(product)}, no added sugar.`,
+    description: hasKcal(product) ? `${product.taste}. ${kcalText(product)} kcal ${kcalUnitEn(product)}, no added sugar.` : product.taste,
     brand: { "@type": "Brand", name: "ÉLUE" },
     // Only a single flavor has one label to quote; a mixed jar sends none.
     nutrition: n
@@ -204,10 +206,12 @@ export default async function ProductPage({ params }: Props) {
           <p className="product__en" dir="ltr">
             {product.nameEn}
           </p>
-          <p className="product__kcal">
-            <strong dir="ltr">{kcalText(product)} kcal</strong>
-            <span>{kcalUnitAr(product)}</span>
-          </p>
+          {hasKcal(product) && (
+            <p className="product__kcal">
+              <strong dir="ltr">{kcalText(product)} kcal</strong>
+              <span>{kcalUnitAr(product)}</span>
+            </p>
+          )}
           <ProductPrice slug={product.slug} suffix=" للعلبة" className="product__price" />
           <PixelViewContent slug={product.slug} />
           <ProductSeen slug={product.slug} />
@@ -217,7 +221,7 @@ export default async function ProductPage({ params }: Props) {
           <h2 className="product__subhead">ما الذي يميّزها؟</h2>
           <ul className="product__points">
             <li>{product.taste}</li>
-            {sharedPoints.map((point) => (
+            {sharedPointsFor(product).map((point) => (
               <li key={point}>{point}</li>
             ))}
             {product.points.map((point) => (

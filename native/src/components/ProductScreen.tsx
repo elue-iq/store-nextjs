@@ -5,7 +5,7 @@ import { Image } from "expo-image";
 import { Stack, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
-import { getProduct, isMix, mixParts, sameLine, sharedPoints, type Product } from "@shared/products";
+import { getProduct, isMix, mixParts, sameLine, sharedPointsFor, type Product } from "@shared/products";
 import { chocolateFacts, truffleFacts } from "@shared/nutrition-facts";
 import { colors, fonts, radius, siteImage, space } from "@/theme";
 import { AddToCart, Kcal, Price, ProductCard, ProductVisual, QtyStepper } from "./product";
@@ -31,7 +31,7 @@ export function ProductScreen({ base }: { base: string }) {
   const ingredientsAr = p.nutrition?.ingredientsAr ?? p.chocLabel?.ingredientsAr;
   const containsAr = p.nutrition?.containsAr ?? p.chocLabel?.containsAr;
   const facts = choc ? chocolateFacts(p) : truffleFacts(p);
-  const points = choc ? p.points : [...p.points, ...sharedPoints];
+  const points = choc ? p.points : [...p.points, ...sharedPointsFor(p)];
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content} contentInsetAdjustmentBehavior="automatic">
