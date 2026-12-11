@@ -1,7 +1,7 @@
 // Form pieces: a labelled text field, a choice sheet (province), and an error line.
 
 import { useState } from "react";
-import { FlatList, Modal, Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from "react-native";
+import { FlatList, Modal, Platform, Pressable, StatusBar, StyleSheet, Text, TextInput, View, type TextInputProps } from "react-native";
 import { colors, fonts, radius, space } from "@/theme";
 import { T, tap } from "./ui";
 
@@ -90,7 +90,8 @@ const styles = StyleSheet.create({
     writingDirection: "rtl",
   },
   inputText: { fontFamily: fonts.ar, fontSize: 16, color: colors.ink, writingDirection: "rtl" },
-  sheet: { flex: 1, backgroundColor: colors.cream, direction: "rtl" },
+  // Android shows the sheet full screen, under the status bar: leave its room.
+  sheet: { flex: 1, backgroundColor: colors.cream, direction: "rtl", paddingTop: Platform.OS === "android" ? (StatusBar.currentHeight ?? 24) : 0 },
   sheetHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", padding: space.lg, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.line },
   option: { flexDirection: "row", justifyContent: "space-between", paddingHorizontal: space.lg, paddingVertical: space.md + 2, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.line },
 });
