@@ -6,7 +6,7 @@
 
 // @ts-ignore: Node module, read by Expo when it builds (no Node types in the app).
 import { existsSync } from "node:fs";
-import { withStringsXml, type ConfigPlugin } from "expo/config-plugins";
+import { withAndroidManifest, withStringsXml, type ConfigPlugin } from "expo/config-plugins";
 import type { ConfigContext, ExpoConfig } from "expo/config";
 
 const live = process.env.APP_VARIANT === "production";
@@ -20,6 +20,19 @@ const withAndroidLabel: ConfigPlugin<string> = (config, label) =>
     if (row) row._ = label;
     else strings.push({ $: { name: "app_name" }, _: label });
     c.modResults.resources.string = strings;
+    return c;
+  });
+
+// Android: switching to right-to-left (forcesRTL) or the phone's language must not restart the
+// screen (it would mount the app twice and can reset its state).
+const withNoRestartOnLocale: ConfigPlugin = (config) =>
+  withAndroidManifest(config, (c) => {
+    const main = c.modResults.manifest.application?.[0]?.activity?.find((a) => a.$["android:name"] === ".MainActivity");
+    if (main) {
+      const have = new Set(String(main.$["android:configChanges"] ?? "").split("|").filter(Boolean));
+      for (const k of ["locale", "layoutDirection"]) have.add(k);
+      main.$["android:configChanges"] = [...have].join("|");
+    }
     return c;
   });
 
@@ -47,5 +60,5 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     },
     extra: { ...config.extra, stage: live ? "live" : "test" },
   };
-  return withAndroidLabel(base, shown);
+  return withNoRestartOnLocale(withAndroidLabel(base, shown));
 };
