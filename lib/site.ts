@@ -80,8 +80,9 @@ export const site = {
   currency: "د.ع",
   // Delivery fee the customer pays the driver on top of the jars (Modon keeps it).
   deliveryFee: 5000,
-  // Orders with at least this many jars get free delivery (ÉLUE pays the courier).
-  freeDeliveryMinJars: 3,
+  // Orders whose products come to at least this much get free delivery (ÉLUE pays the courier).
+  // By value, not by jars, since the chocolate line (Sadeq, 11 Dec 2026). 3 truffle jars = 45,000.
+  freeDeliveryMinIQD: 45000,
   // Public address used in links the server sends (Telegram).
   address: "https://elue-iq.com",
 };
@@ -152,17 +153,20 @@ export function collectStatement(total: number, paid = false, delivery: Delivery
   return `المطلوب عند الاستلام ${formatIQD(total + fee)} (الطلب ${formatIQD(total)} + التوصيل ${formatIQD(fee)})`;
 }
 
-// Free delivery for orders of site.freeDeliveryMinJars jars or more.
-export function freeDeliveryFor(jars: number): boolean {
-  return jars >= site.freeDeliveryMinJars;
+// Free delivery when the products come to site.freeDeliveryMinIQD or more: `amount` is the
+// products' total at the customer's prices, before a discount code or credit.
+export function freeDeliveryFor(amount: number): boolean {
+  return amount >= site.freeDeliveryMinIQD;
 }
 
-// Under the cart total: how many more jars until delivery is free (empty once it is).
-export function freeDeliveryHint(jars: number): string {
-  const left = site.freeDeliveryMinJars - jars;
+// How much more until delivery is free (0 once it is).
+export const freeDeliveryLeft = (amount: number) => Math.max(0, site.freeDeliveryMinIQD - amount);
+
+// Under the cart total: how much more until delivery is free (empty once it is).
+export function freeDeliveryHint(amount: number): string {
+  const left = freeDeliveryLeft(amount);
   if (left <= 0) return "";
-  const n = left === 1 ? "علبة وحدة" : left === 2 ? "علبتين" : `${left} علب`;
-  return `أضيفوا ${n} ويصير التوصيل مجاني 🚚`;
+  return `أضيفوا ${formatIQD(left)} ويصير التوصيل مجاني 🚚`;
 }
 
 export function deliveryNote(): string {

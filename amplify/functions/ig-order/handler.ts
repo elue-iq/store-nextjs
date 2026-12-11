@@ -182,7 +182,7 @@ async function placeIgOrder(body: Record<string, unknown>): Promise<Record<strin
     return { ok: false, ...explain(message) };
   }
   const result = JSON.parse(payload) as { orderNumber?: string };
-  const free = freeDeliveryFor(jars);
+  const free = freeDeliveryFor(total);
   return {
     ok: true,
     orderNumber: result.orderNumber,

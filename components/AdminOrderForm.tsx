@@ -189,9 +189,9 @@ export function AdminOrderForm({
   );
   const plainTotal = lines.reduce((n, l) => n + l.qty * l.price, 0);
   const total = wholesale ? plainTotal : editing ? edited.total : jarsPay === "cash" && quote ? quote.total : plainTotal;
-  // Orders of site.freeDeliveryMinJars jars or more (or a free-delivery code): delivery is free automatically.
+  // Orders of site.freeDeliveryMinIQD or more (or a free-delivery code): delivery is free automatically.
   const autoFreeDelivery =
-    !wholesale && deliveryPay === "driver" && (freeDeliveryFor(jars) || (editing ? edited.freeDelivery : Boolean(quote?.freeDelivery)));
+    !wholesale && deliveryPay === "driver" && (freeDeliveryFor(plainTotal) || (editing ? edited.freeDelivery : Boolean(quote?.freeDelivery)));
   const driverCollects = modonCollect(total, paid, deliveryPay);
 
   const maxQty = wholesale ? MAX_WHOLESALE_QTY : MAX_QTY_PER_LINE;
@@ -726,7 +726,7 @@ export function AdminOrderForm({
             ))}
           {autoFreeDelivery && (
             <p className="panel-note">
-              الطلب {site.freeDeliveryMinJars} علب أو أكثر، فالتوصيل مجاني تلقائياً ونتحمّل الأجور.
+              الطلب {formatIQD(site.freeDeliveryMinIQD)} أو أكثر، فالتوصيل مجاني تلقائياً ونتحمّل الأجور.
             </p>
           )}
         </fieldset>

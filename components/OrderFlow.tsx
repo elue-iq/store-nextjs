@@ -98,7 +98,7 @@ export function OrderFlow() {
   });
   // The server's price when we have it (coupon, credit); the list price until then.
   const total = quote?.total ?? listTotal;
-  const freeDelivery = quote?.freeDelivery ?? freeDeliveryFor(jarCount);
+  const freeDelivery = quote?.freeDelivery ?? freeDeliveryFor(listTotal);
   const soldOutLines = lines.filter((l) => !stock.isAvailable(l.product.slug));
   // The shop's own (admin) login is for the orders page, not for ordering as a customer.
   const teamDevice = signedIn && auth.isAdmin;
@@ -612,7 +612,7 @@ export function OrderFlow() {
           تدفعون عند الاستلام <strong>{formatIQD(total + (freeDelivery ? 0 : site.deliveryFee))}</strong>
           {freeDelivery ? " · التوصيل مجاني" : ` · مع التوصيل ${formatIQD(site.deliveryFee)}`}
         </p>
-        {!freeDelivery && <FreeDeliveryProgress jars={jarCount} />}
+        {!freeDelivery && <FreeDeliveryProgress amount={listTotal} />}
       </div>
 
       <div className="order-form">

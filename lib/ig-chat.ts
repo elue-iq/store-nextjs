@@ -70,7 +70,7 @@ function summary(s: ChatState): string {
   const items = offered().map((p) => ({ slug: p.slug, qty: s.qty[p.slug] ?? 0 })).filter((i) => i.qty);
   const { lines, total } = priceCart(items, undefined, cat?.price);
   const jars = lines.reduce((n, l) => n + l.qty, 0);
-  const free = freeDeliveryFor(jars);
+  const free = freeDeliveryFor(total);
   const fmt = (n: number) => (Number(n) || 0).toLocaleString("en-US");
   return [
     "ملخص طلبكم:",

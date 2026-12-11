@@ -203,7 +203,7 @@ export default function Home() {
         <div className="section__head">
           <h2 id="delivery-title">كيف يوصلك طلبك؟</h2>
           <p>
-            التوصيل لكل محافظات العراق. الدفع نقداً عند الاستلام، وأجور التوصيل {formatIQD(site.deliveryFee)}، ومجاني لطلبات {site.freeDeliveryMinJars} علب أو أكثر.
+            التوصيل لكل محافظات العراق. الدفع نقداً عند الاستلام، وأجور التوصيل {formatIQD(site.deliveryFee)}، ومجاني للطلبات من {formatIQD(site.freeDeliveryMinIQD)} فما فوق.
           </p>
         </div>
         <DeliverySteps />

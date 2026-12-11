@@ -220,7 +220,7 @@ export function priceOrder(lines: Line[], rule: CouponRule | null | undefined, c
     discount: eff.discount,
     creditUsed,
     total: afterCoupon - creditUsed,
-    freeDelivery: freeDeliveryAlready || eff.freeDelivery || freeDeliveryFor(jars),
+    freeDelivery: freeDeliveryAlready || eff.freeDelivery || freeDeliveryFor(subtotal),
     cashback: eff.cashback,
     freeJars: eff.freeJars,
     jars,
