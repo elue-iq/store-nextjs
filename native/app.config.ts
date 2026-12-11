@@ -1,25 +1,51 @@
-// Two apps from one code base, picked by APP_VARIANT (set per build profile in eas.json):
-// - production: «ÉLUE» (com.elueiq.app) for the App Store, on the live site's backend.
-// - beta (and Expo Go): «ÉLUE Beta» (com.elueiq.app.beta) for TestFlight, on the test site's
-//   backend, so trying things never touches real orders.
+// Two apps from one code base, picked by APP_VARIANT (set per build profile in eas.json, or before
+// `expo prebuild`):
+// - production: «ÉLUE» (com.elueiq.app) for the App Store and Google Play, on the live backend.
+// - beta (and Expo Go): «ÉLUE Beta» (com.elueiq.app.beta) for TestFlight / Play internal testing,
+//   on the test site's backend, so trying things never touches real orders.
 
+// @ts-ignore: Node module, read by Expo when it builds (no Node types in the app).
+import { existsSync } from "node:fs";
+import { withStringsXml, type ConfigPlugin } from "expo/config-plugins";
 import type { ConfigContext, ExpoConfig } from "expo/config";
 
 const live = process.env.APP_VARIANT === "production";
+const shown = live ? "ÉLUE" : "ÉLUE Beta";
 
-export default ({ config }: ConfigContext): ExpoConfig => ({
-  ...(config as ExpoConfig),
-  // Plain letters: the native project and target are named from this (É made the Mac and Expo's
-  // cloud name them differently). What people see is CFBundleDisplayName below.
-  name: live ? "ELUE" : "ELUE Beta",
-  ios: {
-    ...config.ios,
-    infoPlist: { ...config.ios?.infoPlist, CFBundleDisplayName: live ? "ÉLUE" : "ÉLUE Beta" },
-    bundleIdentifier: live ? "com.elueiq.app" : "com.elueiq.app.beta",
-  },
-  android: {
-    ...config.android,
-    package: live ? "com.elueiq.app" : "com.elueiq.app.beta",
-  },
-  extra: { ...config.extra, stage: live ? "live" : "test" },
-});
+// Android: the name under the icon (the native project name stays plain letters, see `name`).
+const withAndroidLabel: ConfigPlugin<string> = (config, label) =>
+  withStringsXml(config, (c) => {
+    const strings = c.modResults.resources.string ?? [];
+    const row = strings.find((s) => s.$.name === "app_name");
+    if (row) row._ = label;
+    else strings.push({ $: { name: "app_name" }, _: label });
+    c.modResults.resources.string = strings;
+    return c;
+  });
+
+// Firebase's file for Android notifications (Firebase console → Project settings → the Android
+// apps com.elueiq.app and com.elueiq.app.beta → google-services.json). Public values, no secret.
+const googleServices = existsSync("./google-services.json") ? "./google-services.json" : undefined;
+
+export default ({ config }: ConfigContext): ExpoConfig => {
+  const base: ExpoConfig = {
+    ...(config as ExpoConfig),
+    // Plain letters: the native project and target are named from this (É made the Mac and Expo's
+    // cloud name them differently). What people see is CFBundleDisplayName / app_name.
+    name: live ? "ELUE" : "ELUE Beta",
+    ios: {
+      ...config.ios,
+      infoPlist: { ...config.ios?.infoPlist, CFBundleDisplayName: shown },
+      bundleIdentifier: live ? "com.elueiq.app" : "com.elueiq.app.beta",
+    },
+    android: {
+      ...config.android,
+      package: live ? "com.elueiq.app" : "com.elueiq.app.beta",
+      ...(googleServices ? { googleServicesFile: googleServices } : {}),
+      // Nothing the app doesn't use (Google Play asks about every permission).
+      blockedPermissions: ["android.permission.RECORD_AUDIO", "android.permission.SYSTEM_ALERT_WINDOW", "android.permission.READ_EXTERNAL_STORAGE", "android.permission.WRITE_EXTERNAL_STORAGE"],
+    },
+    extra: { ...config.extra, stage: live ? "live" : "test" },
+  };
+  return withAndroidLabel(base, shown);
+};
