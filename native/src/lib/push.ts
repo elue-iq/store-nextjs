@@ -29,8 +29,7 @@ function androidChannel() {
   if (Platform.OS !== "android") return Promise.resolve();
   channelReady ??= Notifications.setNotificationChannelAsync("default", {
     name: "الطلبات والعروض",
-    importance: Notifications.AndroidImportance.HIGH,
-    sound: "default",
+    importance: Notifications.AndroidImportance.HIGH, // the phone's own notification sound
   }).catch(() => undefined);
   return channelReady;
 }
