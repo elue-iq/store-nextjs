@@ -162,7 +162,7 @@ export default function Checkout() {
         {!items.length ? (
           <Card>
             <T v="title">السلة فارغة</T>
-            <Button title="شوفوا النكهات" onPress={() => router.navigate("/flavors")} style={{ marginTop: space.lg }} />
+            <Button title="تسوّقوا" onPress={() => router.navigate("/")} style={{ marginTop: space.lg }} />
           </Card>
         ) : auth.status === "loading" ? (
           <ActivityIndicator color={colors.terracotta} style={{ marginTop: space.xxl }} />
@@ -185,7 +185,7 @@ export default function Checkout() {
               {openOrder}
               {"⁩"} بعده ما وصل. تكدرون تطلبون طلب جديد بعد ما يوصل، وإذا تريدون تضيفون عليه راسلونا على واتساب.
             </T>
-            <Button title="شوفوا طلباتي" onPress={() => router.navigate({ pathname: "/account", params: { order: openOrder } })} style={{ marginTop: space.sm }} />
+            <Button title="شوفوا طلباتي" onPress={() => router.navigate({ pathname: "/orders", params: { order: openOrder } })} style={{ marginTop: space.sm }} />
             <Button title="تحديث" kind="quiet" onPress={checkOpen} />
           </Card>
         ) : (
@@ -309,7 +309,7 @@ function Placed({ orderNumber }: { orderNumber: string }) {
           />
         </Card>
       ) : null}
-      <Button title="شوفوا طلباتي" kind="quiet" onPress={() => router.navigate({ pathname: "/account", params: { order: orderNumber } })} />
+      <Button title="شوفوا طلباتي" kind="quiet" onPress={() => router.navigate({ pathname: "/orders", params: { order: orderNumber } })} />
       <Button title="الرئيسية" kind="quiet" onPress={() => router.navigate("/")} />
     </ScrollView>
   );

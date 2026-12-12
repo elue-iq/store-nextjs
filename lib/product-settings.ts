@@ -4,9 +4,9 @@
 //   system, old orders keep it, and the team can still sell it);
 // - discount: dinars off each jar (not a percentage), shown to customers as the old price crossed out.
 
-import { getProduct, type Product } from "./products";
+import { applyCatalog, getProduct, type CatalogRow, type Product } from "./products";
 
-export type ProductSettingRow = { slug: string; available: boolean; hidden?: boolean | null; discount?: number | null };
+export type ProductSettingRow = CatalogRow & { available: boolean; hidden?: boolean | null; discount?: number | null };
 
 export const MIN_JAR_PRICE = 250;
 
@@ -27,7 +27,10 @@ export type Catalog = {
   price: (p: Product) => number; // the jar price customers pay (site price − discount)
 };
 
+// Also brings the product list up to date (names, prices, photos, new products: lib/products.ts).
 export function catalogFrom(rows: ProductSettingRow[] | null | undefined): Catalog {
+  // null = couldn't be read: keep the list as it was (never drop products on a failed read).
+  if (Array.isArray(rows)) applyCatalog(rows);
   const by = new Map((rows ?? []).map((r) => [r.slug, r]));
   const hidden = (slug: string) => Boolean(by.get(slug)?.hidden);
   const soldOut = (slug: string) => by.get(slug)?.available === false;

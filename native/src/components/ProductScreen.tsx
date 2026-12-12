@@ -10,9 +10,12 @@ import { chocolateFacts, truffleFacts } from "@shared/nutrition-facts";
 import { colors, fonts, radius, siteImage, space } from "@/theme";
 import { AddToCart, Kcal, Price, ProductCard, ProductVisual, QtyStepper } from "./product";
 import { Card, Divider, T } from "./ui";
+import { useCatalog } from "@/lib/catalog";
+import { ALLERGEN_WORD } from "@shared/care";
 
 export function ProductScreen({ base }: { base: string }) {
   const { slug } = useLocalSearchParams<{ slug: string }>();
+  useCatalog(); // re-render when /admin changes the product
   const p = getProduct(String(slug));
   const [qty, setQty] = useState(1);
   const { width } = useWindowDimensions();
@@ -25,13 +28,17 @@ export function ProductScreen({ base }: { base: string }) {
     );
   }
 
-  const label = p.nutrition?.image ?? p.chocLabel?.image;
+  // The nutrition-facts photo set on /admin replaces the printed label's picture.
+  const label = p.nutritionPhoto ?? p.nutrition?.image ?? p.chocLabel?.image;
+  const more = (p.images ?? []).slice(1);
+  const desc = (p.description ?? "").split("\n").map((x) => x.trim()).filter(Boolean);
   const slideW = width - space.lg * 2;
   const choc = p.line === "chocolate";
-  const ingredientsAr = p.nutrition?.ingredientsAr ?? p.chocLabel?.ingredientsAr;
-  const containsAr = p.nutrition?.containsAr ?? p.chocLabel?.containsAr;
+  const ingredientsAr = p.custom ? p.ingredientsText : (p.nutrition?.ingredientsAr ?? p.chocLabel?.ingredientsAr);
+  const containsAr = p.custom ? p.allergens.map((a) => ALLERGEN_WORD[a]).join("، ") : (p.nutrition?.containsAr ?? p.chocLabel?.containsAr);
   const facts = choc ? chocolateFacts(p) : truffleFacts(p);
-  const points = choc ? p.points : [...p.points, ...sharedPointsFor(p)];
+  // Products added on /admin: only what the team wrote (no shared claims).
+  const points = choc || p.custom ? p.points : [...p.points, ...sharedPointsFor(p)];
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content} contentInsetAdjustmentBehavior="automatic">
@@ -41,6 +48,11 @@ export function ProductScreen({ base }: { base: string }) {
         <View style={{ width: slideW }}>
           <ProductVisual product={p} height={slideW} />
         </View>
+        {more.map((src) => (
+          <View key={src} style={{ width: slideW }}>
+            <Image source={{ uri: siteImage(src) }} style={{ width: slideW, height: slideW, borderRadius: radius.label }} contentFit="cover" accessibilityLabel={p.nameEn} />
+          </View>
+        ))}
         {label ? (
           <View style={{ width: slideW }}>
             <Image
@@ -77,7 +89,15 @@ export function ProductScreen({ base }: { base: string }) {
       ) : null}
 
       <Divider />
-      <T v="body">{p.taste}</T>
+      {desc.length ? (
+        desc.map((line) => (
+          <T key={line} v="body">
+            {line}
+          </T>
+        ))
+      ) : (
+        <T v="body">{p.taste}</T>
+      )}
       {points.length ? (
         <View style={{ marginTop: space.md, gap: space.xs }}>
           {points.map((pt) => (
@@ -144,7 +164,8 @@ function MixParts({ p }: { p: Product }) {
 }
 
 function Others({ p, base }: { p: Product; base: string }) {
-  const others = sameLine(p).filter((x) => !x.comingSoon).slice(0, 4);
+  const catalog = useCatalog();
+  const others = sameLine(p).filter((x) => !x.comingSoon && catalog.listed(x.slug)).slice(0, 4);
   if (!others.length) return null;
   return (
     <View style={{ marginTop: space.xxl }}>

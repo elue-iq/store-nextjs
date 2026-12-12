@@ -19,8 +19,11 @@ import { createAuthChallenge } from "./auth/create-auth-challenge/resource";
 import { verifyAuthChallenge } from "./auth/verify-auth-challenge/resource";
 import { CfnFunction, EventSourceMapping, FilterCriteria, FilterRule, StartingPosition } from "aws-cdk-lib/aws-lambda";
 import { Policy } from "aws-cdk-lib/aws-iam";
+import { storage } from "./storage/resource";
+import { AllowedMethods, CachePolicy, Distribution, ViewerProtocolPolicy } from "aws-cdk-lib/aws-cloudfront";
+import { S3BucketOrigin } from "aws-cdk-lib/aws-cloudfront-origins";
 
-const backend = defineBackend({ auth, data, placeOrder, modon, boxy, eatix, dispatch, submitReview, courierApp, igOrder, customers, createAuthChallenge, verifyAuthChallenge });
+const backend = defineBackend({ auth, data, placeOrder, modon, boxy, eatix, dispatch, submitReview, courierApp, igOrder, customers, createAuthChallenge, verifyAuthChallenge, storage });
 
 // Which copy this is: "amplify" = the live site; anything else (dev) is a test
 // copy that never sends real Modon orders or Telegram messages.
@@ -197,4 +200,26 @@ const ceilings: [typeof backend.placeOrder, number][] = [
 ];
 for (const [fn, max] of ceilings) {
   (fn.resources.lambda.node.defaultChild as CfnFunction).reservedConcurrentExecutions = max;
+}
+
+// Product photos (/admin «المنتجات» uploads to products/* in the storage bucket): served to
+// everyone through a CDN, so the bucket itself stays private. The CDN's address goes in
+// amplify_outputs.json (custom.photosUrl); /admin saves full photo URLs with it.
+const photosBucket = backend.storage.resources.bucket;
+const photosCdn = new Distribution(Stack.of(photosBucket), "PhotosCdn", {
+  comment: `ELUE product photos (${stage})`,
+  defaultBehavior: {
+    origin: S3BucketOrigin.withOriginAccessControl(photosBucket),
+    viewerProtocolPolicy: ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+    allowedMethods: AllowedMethods.ALLOW_GET_HEAD,
+    cachePolicy: CachePolicy.CACHING_OPTIMIZED,
+  },
+});
+backend.addOutput({ custom: { photosUrl: `https://${photosCdn.distributionDomainName}` } });
+
+// Data safety: every data table keeps 35 days of point-in-time backups (any second can be
+// restored) and can't be deleted by accident (a deploy or a console click is refused).
+for (const table of Object.values(backend.data.resources.cfnResources.amplifyDynamoDbTables)) {
+  table.pointInTimeRecoveryEnabled = true;
+  table.deletionProtectionEnabled = true;
 }

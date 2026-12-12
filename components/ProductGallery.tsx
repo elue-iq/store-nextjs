@@ -16,15 +16,18 @@ export type GalleryLabel = {
 
 const HINT_KEY = "elue.galleryHint";
 
-export function ProductGallery({ photo, labels }: { photo: React.ReactNode; labels: GalleryLabel[] }) {
+// More photos of the product (set on /admin), shown after the main one.
+export type GalleryPhoto = { src: string; alt: string };
+
+export function ProductGallery({ photo, photos = [], labels }: { photo: React.ReactNode; photos?: GalleryPhoto[]; labels: GalleryLabel[] }) {
   const track = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(0);
   const [hint, setHint] = useState(false);
-  const count = 1 + labels.length;
+  const count = 1 + photos.length + labels.length;
 
   // Show once per phone that the picture swipes: the next slide peeks in and back.
   useEffect(() => {
-    if (labels.length === 0) return;
+    if (count === 1) return;
     try {
       if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
       if (localStorage.getItem(HINT_KEY)) return;
@@ -35,7 +38,7 @@ export function ProductGallery({ photo, labels }: { photo: React.ReactNode; labe
     setHint(true);
     const t = window.setTimeout(() => setHint(false), 2200);
     return () => window.clearTimeout(t);
-  }, [labels.length]);
+  }, [count]);
 
   function onScroll() {
     const el = track.current;
@@ -50,7 +53,7 @@ export function ProductGallery({ photo, labels }: { photo: React.ReactNode; labe
     slide?.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "start" });
   }
 
-  if (labels.length === 0) return <>{photo}</>;
+  if (count === 1) return <>{photo}</>;
 
   return (
     <div className={`gallery${hint ? " gallery--hint" : ""}`}>
@@ -66,8 +69,17 @@ export function ProductGallery({ photo, labels }: { photo: React.ReactNode; labe
         <div className="gallery__slide" aria-label={`1 من ${count}`}>
           {photo}
         </div>
+        {photos.map((ph, i) => (
+          <div className="gallery__slide" key={ph.src} aria-label={`${i + 2} من ${count}`}>
+            <div className="jar-photo jar-photo--large">
+              <div className="jar-photo__frame">
+                <Image src={ph.src} alt={ph.alt} fill sizes="(max-width: 900px) 100vw, 50vw" className="jar-photo__img" />
+              </div>
+            </div>
+          </div>
+        ))}
         {labels.map((l, i) => (
-          <div className="gallery__slide" key={l.image} aria-label={`${i + 2} من ${count}`}>
+          <div className="gallery__slide" key={l.image} aria-label={`${i + 2 + photos.length} من ${count}`}>
             <a href={l.href} className="gallery__label">
               <Image
                 src={l.image}
@@ -88,7 +100,9 @@ export function ProductGallery({ photo, labels }: { photo: React.ReactNode; labe
             key={i}
             type="button"
             className={`gallery__dot${i === index ? " is-on" : ""}`}
-            aria-label={i === 0 ? "الصورة" : labels[i - 1].name ? `القيم الغذائية: ${labels[i - 1].name}` : "القيم الغذائية"}
+            aria-label={
+              i === 0 ? "الصورة" : i <= photos.length ? `صورة ${i + 1}` : labels[i - 1 - photos.length].name ? `القيم الغذائية: ${labels[i - 1 - photos.length].name}` : "القيم الغذائية"
+            }
             aria-current={i === index}
             onClick={() => go(i)}
           />

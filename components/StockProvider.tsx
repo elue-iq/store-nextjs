@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { dataClient } from "@/lib/data";
-import { getProduct, type Product } from "@/lib/products";
+import { applyCatalog, getProduct, type Product } from "@/lib/products";
 import { catalogFrom, type ProductSettingRow } from "@/lib/product-settings";
 
 // What the team set per flavor on /admin «المنتجات»: sold out, hidden from the shop, and
@@ -24,9 +24,14 @@ type Stock = {
 
 const StockContext = createContext<Stock | null>(null);
 
-export function StockProvider({ children }: { children: React.ReactNode }) {
-  const [rows, setRows] = useState<ProductSettingRow[]>([]);
-  const [ready, setReady] = useState(false);
+// initialRows: what the server read for this page (lib/catalog-server.ts), applied before the
+// first render so the browser shows the same products the page was built with.
+export function StockProvider({ children, initialRows }: { children: React.ReactNode; initialRows?: ProductSettingRow[] | null }) {
+  const [rows, setRows] = useState<ProductSettingRow[]>(() => {
+    if (initialRows) applyCatalog(initialRows);
+    return initialRows ?? [];
+  });
+  const [ready, setReady] = useState(Boolean(initialRows));
 
   const refresh = useCallback(async () => {
     try {

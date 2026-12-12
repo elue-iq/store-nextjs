@@ -434,6 +434,21 @@ const schema = a
         hidden: a.boolean(),
         // Dinars off each jar (not a percentage), shown to customers as the old price crossed out.
         discount: a.integer(),
+        // Set on /admin «المنتجات» (all optional; empty = the value in lib/products.ts). The slug is
+        // the product's permanent id: renaming changes only the names shown (old orders keep the
+        // names they were placed with). lib/products.ts applyCatalog.
+        nameAr: a.string(),
+        nameEn: a.string(),
+        price: a.integer(),
+        line: a.string(), // "truffle" | "chocolate" (products added on /admin)
+        images: a.string().array(), // photo URLs, the main one first
+        description: a.string(),
+        nutritionImage: a.string(),
+        ingredients: a.string(),
+        allergens: a.string().array(), // products added on /admin: lib/care.ts Allergen
+        comingSoon: a.boolean(),
+        custom: a.boolean(), // added on /admin (not in lib/products.ts)
+        sort: a.integer(),
       })
       .identifier(["slug"])
       .authorization((allow) => [allow.publicApiKey().to(["read"]), allow.group("ADMINS")]),

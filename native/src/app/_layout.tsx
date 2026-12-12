@@ -1,5 +1,5 @@
 // The app's frame: ÉLUE's fonts, the cart, right-to-left layout, and the native tab bar
-// (a real iPhone / Android tab bar: الرئيسية، النكهات، السلة، حسابي).
+// (a real iPhone / Android tab bar: الرئيسية، طلباتي، السلة، حسابي).
 
 import { BodoniModa_400Regular, BodoniModa_400Regular_Italic, BodoniModa_500Medium } from "@expo-google-fonts/bodoni-moda";
 import { Cairo_400Regular, Cairo_500Medium, Cairo_600SemiBold, Cairo_700Bold, useFonts } from "@expo-google-fonts/cairo";
@@ -8,7 +8,7 @@ import * as SplashScreen from "expo-splash-screen";
 import { router } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
-import { View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import { NotifyAsk } from "@/components/NotifyAsk";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { CartProvider, useCart } from "@/lib/cart";
@@ -58,13 +58,16 @@ function AppEffects() {
     void appGiftStatus();
     return onNotificationTap((url) => {
       const order = url.match(/[?&]order=([^&]+)/)?.[1];
-      if (order) router.navigate({ pathname: "/account", params: { order: decodeURIComponent(order) } });
+      if (order) router.navigate({ pathname: "/orders", params: { order: decodeURIComponent(order) } });
       else if (url.startsWith("/account")) router.navigate("/account");
       else router.navigate("/");
     });
   }, []);
   useEffect(() => {
-    if (auth.status !== "loading") void refreshIfOn(auth.status === "signedIn");
+    if (auth.status !== "loading") {
+      void refreshIfOn(auth.status === "signedIn");
+      void appGiftStatus(); // again after sign-in: the customer's own clock and "already used"
+    }
   }, [auth.status]);
   return null;
 }
@@ -83,9 +86,9 @@ function Tabs() {
         <NativeTabs.Trigger.Label>الرئيسية</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: "house", selected: "house.fill" }} md="home" />
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="flavors">
-        <NativeTabs.Trigger.Label>النكهات</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf={{ default: "square.grid.2x2", selected: "square.grid.2x2.fill" }} md="grid_view" />
+      <NativeTabs.Trigger name="orders">
+        <NativeTabs.Trigger.Label>طلباتي</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf={{ default: "shippingbox", selected: "shippingbox.fill" }} md="local_shipping" />
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="cart">
         <NativeTabs.Trigger.Label>السلة</NativeTabs.Trigger.Label>
@@ -97,5 +100,20 @@ function Tabs() {
         <NativeTabs.Trigger.Icon sf={{ default: "person", selected: "person.fill" }} md="person" />
       </NativeTabs.Trigger>
     </NativeTabs>
+  );
+}
+
+// If a screen fails to draw, show what happened (instead of a blank screen) and a way to retry.
+export function ErrorBoundary({ error, retry }: { error: Error; retry: () => Promise<void> }) {
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.cream, alignItems: "center", justifyContent: "center", padding: 24, gap: 12 }}>
+      <Text style={{ fontFamily: fonts.arBold, fontSize: 20, color: colors.ink }}>صار خطأ</Text>
+      <Text selectable style={{ fontSize: 12, color: colors.muted, textAlign: "center" }}>
+        {String(error?.message ?? error).slice(0, 400)}
+      </Text>
+      <Pressable onPress={() => void retry()} style={{ backgroundColor: colors.terracotta, borderRadius: 999, paddingHorizontal: 24, paddingVertical: 12 }}>
+        <Text style={{ color: colors.cream, fontFamily: fonts.arSemi }}>حاول مرة ثانية</Text>
+      </Pressable>
+    </View>
   );
 }

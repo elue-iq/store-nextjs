@@ -4,6 +4,10 @@ import Link from "next/link";
 import { products } from "@/lib/products";
 import { site } from "@/lib/site";
 import { IconBag, IconForward, IconInstagram, IconLeaf, IconLinkedIn, IconStar, IconTikTok, IconWhatsApp } from "@/components/LinkIcons";
+import { loadCatalog } from "@/lib/catalog-server";
+
+// The product list can change on /admin: rebuilt at most every 30 s.
+export const revalidate = 30;
 
 // The links page: where the QR on the jar leads (elue-iq.com/q, see next.config) and the
 // link for Instagram's bio. Every way to reach ÉLUE in one screen.
@@ -15,7 +19,8 @@ export const metadata: Metadata = {
 
 type Social = { href: string; label: string; detail: string; icon: React.ReactNode };
 
-export default function LinksPage() {
+export default async function LinksPage() {
+  await loadCatalog();
   const flavors = products.filter((p) => p.nutrition && p.image);
   // Accounts shown in this order; one without a link in lib/site.ts is left out.
   const socials: Social[] = [

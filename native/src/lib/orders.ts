@@ -3,6 +3,7 @@
 
 import { Platform } from "react-native";
 import { gql, parseJson } from "./api";
+import { site } from "@shared/site";
 import { visitorId } from "./visitor";
 
 export type Quote = {
@@ -25,20 +26,49 @@ export async function appDevice(): Promise<string | undefined> {
   return undefined;
 }
 
-export async function getQuote(items: { slug: string; qty: number }[], signedIn: boolean, couponCode?: string): Promise<Quote | null> {
-  const d = await gql<{ quote: string }>(
-    `query($items:AWSJSON!,$couponCode:String,$appDevice:String){quote(items:$items,couponCode:$couponCode,appDevice:$appDevice)}`,
-    { items: JSON.stringify(items), couponCode: couponCode || undefined, appDevice: await appDevice() },
-    signedIn ? "user" : "key",
-  );
-  const q = parseJson<Quote>(d.quote);
-  return q && typeof q.total === "number" ? q : null;
+// The app gift (site.appGift): free delivery on the first order, for 48 hours from the first open.
+// The server keeps the clock and decides (appGiftStatus, place-order appGiftProblem); the app only
+// shows the time left and sends the gift's code with the price check and the order.
+export type AppGift = { on: boolean; endsAt?: string; used?: boolean; expired?: boolean };
+let gift: AppGift | null = null;
+let giftOk = false; // the last price check accepted the gift's code
+const giftListeners = new Set<() => void>();
+export const onAppGift = (fn: () => void) => {
+  giftListeners.add(fn);
+  return () => void giftListeners.delete(fn);
+};
+export const currentAppGift = () => gift;
+export function appGiftRunning(g: AppGift | null = gift): g is AppGift & { endsAt: string } {
+  return !!g && g.on && !g.used && !g.expired && !!g.endsAt && Date.parse(g.endsAt) > Date.now();
 }
 
-// Starts the app gift's clock on the first open (kept by the server).
+export async function getQuote(items: { slug: string; qty: number }[], signedIn: boolean, couponCode?: string): Promise<Quote | null> {
+  const ask = async (code?: string) => {
+    const d = await gql<{ quote: string }>(
+      `query($items:AWSJSON!,$couponCode:String,$appDevice:String){quote(items:$items,couponCode:$couponCode,appDevice:$appDevice)}`,
+      { items: JSON.stringify(items), couponCode: code || undefined, appDevice: await appDevice() },
+      signedIn ? "user" : "key",
+    );
+    const q = parseJson<Quote>(d.quote);
+    return q && typeof q.total === "number" ? q : null;
+  };
+  if (couponCode || !appGiftRunning()) {
+    giftOk = false;
+    return ask(couponCode);
+  }
+  // The gift's code goes with the check; if the server refuses it (used, expired, not this
+  // phone's), price the cart without it so the order is never blocked by the gift.
+  const withGift = await ask(site.appGift.code);
+  giftOk = !!withGift?.coupon?.ok;
+  return giftOk ? withGift : ask();
+}
+
+// Starts the app gift's clock on the first open (kept by the server) and keeps what it says.
 export async function appGiftStatus(): Promise<void> {
   try {
-    await gql(`mutation($visitor:String!){appGiftStatus(visitor:$visitor)}`, { visitor: await visitorId() });
+    const d = await gql<{ appGiftStatus: string }>(`mutation($visitor:String!){appGiftStatus(visitor:$visitor)}`, { visitor: await visitorId() });
+    gift = parseJson<AppGift>(d.appGiftStatus);
+    giftListeners.forEach((f) => f());
   } catch {}
 }
 
@@ -63,6 +93,7 @@ export async function placeOrder(o: PlaceInput): Promise<{ orderNumber: string; 
       placeOrder(name:$name,province:$province,area:$area,address:$address,note:$note,phone2:$phone2,source:$source,items:$items,slotAccepted:$slotAccepted,deliverySlot:$deliverySlot,deliveryDate:$deliveryDate,couponCode:$couponCode,marketingConsent:$marketingConsent,appDevice:$appDevice,tracking:$tracking){orderNumber createdAt}}`,
     {
       ...o,
+      couponCode: o.couponCode || (giftOk && appGiftRunning() ? site.appGift.code : undefined),
       items: JSON.stringify(o.items),
       source: Platform.OS === "ios" ? "ios_app" : "android_app",
       appDevice: await appDevice(),

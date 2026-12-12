@@ -26,7 +26,9 @@ export type ProductSlug =
   | "choc-dark-raisin-cardamom"
   | "choc-milk-mango-almond"
   | "choc-milk-sweet-sour"
-  | "choc-mix";
+  | "choc-mix"
+  // Products added later on /admin «المنتجات» (ProductSetting rows with custom: true).
+  | (string & {});
 
 // A product line: the truffles (the jars) or the chocolate line.
 export type ProductLine = "truffle" | "chocolate";
@@ -63,6 +65,15 @@ export type Product = {
   // A mixed jar: [] (its flavors' own lists are used).
   allergens: Allergen[];
   image: string | null;
+  // Every photo, the main one first (set on /admin; code products: just `image`).
+  images?: string[];
+  // Written on /admin: the description (first line = the taste line), the nutrition-facts photo,
+  // and the ingredients as free text.
+  description?: string;
+  nutritionPhoto?: string;
+  ingredientsText?: string;
+  // Added on /admin (not in this file).
+  custom?: boolean;
   // The printed nutrition label (same numbers as the jar's label), shown on the product page.
   // null for a mixed jar (each flavor inside has its own).
   nutrition: Nutrition | null;
@@ -110,7 +121,7 @@ const PRICE = 15000;
 const CHOC_PRICE = 6000;
 const CHOC_PACK_G = 92;
 
-export const products: Product[] = [
+const baseProducts: Product[] = [
   {
     slug: "dark-chocolate",
     nameEn: "Dark Chocolate",
@@ -494,6 +505,129 @@ export const sharedPoints = [
 // Flavors that contain nuts, for the allergy note.
 export const nutNote = "تحتوي جميع النكهات على الصويا. الجزر: حليب، جوز، جوز الهند. البندق: مكسرات (بندق). الفول السوداني: فول سوداني. بالحليب بالمانجو: حليب.";
 
+// ---- The live list: this file's products plus what the team set on /admin ----------------------
+// /admin «المنتجات» (ProductSetting, keyed by the product's slug) can rename a product, change its
+// price, photos, description and nutrition photo, and add new products. The slug is the product's
+// id (orders, coupons, gifts, reports and the delivery companies all use it): it never changes, and
+// nothing here ever removes a product (hidden ones stay in the list for old orders and the team).
+// applyCatalog() is called with the rows wherever they are read (website, app, server), so
+// `products`, `truffles`, `chocolates` and getProduct() always give the merged list.
+
+export type CatalogRow = {
+  slug: string;
+  nameAr?: string | null;
+  nameEn?: string | null;
+  price?: number | null;
+  line?: string | null;
+  images?: (string | null)[] | null;
+  description?: string | null;
+  nutritionImage?: string | null;
+  ingredients?: string | null;
+  allergens?: (string | null)[] | null;
+  comingSoon?: boolean | null;
+  custom?: boolean | null;
+  sort?: number | null;
+  createdAt?: string | null;
+};
+
+export const products: Product[] = [...baseProducts];
+export const truffles: Product[] = [];
+export const chocolates: Product[] = [];
+
+const ALLERGENS = new Set(["treenuts", "peanuts", "milk", "soy", "coconut", "gluten"]);
+const text = (v: string | null | undefined) => (typeof v === "string" && v.trim() ? v.trim() : undefined);
+const firstLine = (v: string | undefined) => v?.split("\n").map((x) => x.trim()).find(Boolean);
+
+function merged(base: Product | undefined, r: CatalogRow): Product | null {
+  const images = (r.images ?? []).filter((x): x is string => typeof x === "string" && x.length > 0);
+  const description = text(r.description);
+  const price = Number.isInteger(r.price) && (r.price as number) > 0 ? (r.price as number) : undefined;
+  const allergens = (r.allergens ?? []).filter((a): a is Allergen => typeof a === "string" && ALLERGENS.has(a));
+  if (base) {
+    return {
+      ...base,
+      nameAr: text(r.nameAr) ?? base.nameAr,
+      nameEn: text(r.nameEn) ?? base.nameEn,
+      price: price ?? base.price,
+      image: images[0] ?? base.image,
+      images: images.length ? images : base.image ? [base.image] : [],
+      taste: firstLine(description) ?? base.taste,
+      description,
+      nutritionPhoto: text(r.nutritionImage),
+      ingredientsText: text(r.ingredients),
+      // Allergens of a product from this file come from its approved label: kept as they are.
+      comingSoon: r.comingSoon ?? base.comingSoon,
+    };
+  }
+  if (!r.custom || !text(r.nameAr) || !price) return null;
+  const line: ProductLine = r.line === "chocolate" ? "chocolate" : "truffle";
+  return {
+    slug: r.slug,
+    line,
+    custom: true,
+    nameAr: text(r.nameAr)!,
+    nameEn: text(r.nameEn) ?? text(r.nameAr)!,
+    kcalPerPiece: null,
+    price,
+    band: line === "chocolate" ? "#5F4A3A" : "#8A5A4A",
+    taste: firstLine(description) ?? "",
+    description,
+    points: [],
+    ingredients: [],
+    ingredientsText: text(r.ingredients),
+    allergens,
+    image: images[0] ?? null,
+    images,
+    nutritionPhoto: text(r.nutritionImage),
+    nutrition: null,
+    comingSoon: r.comingSoon ?? false,
+  };
+}
+
+// Rebuilds the live list in place (the arrays keep their identity, so every import sees it).
+export function applyCatalog(rows: CatalogRow[] | null | undefined): void {
+  const by = new Map((rows ?? []).filter((r) => r && r.slug).map((r) => [r.slug, r]));
+  const rank = new Map<string, number>();
+  const list: Product[] = [];
+  baseProducts.forEach((b, i) => {
+    const r = by.get(b.slug);
+    list.push(r ? (merged(b, r) ?? b) : b);
+    rank.set(b.slug, r?.sort ?? i * 10);
+  });
+  const added = [...by.values()]
+    .filter((r) => !baseProducts.some((b) => b.slug === r.slug))
+    .sort((a, b) => String(a.createdAt ?? "").localeCompare(String(b.createdAt ?? "")));
+  added.forEach((r, i) => {
+    const p = merged(undefined, r);
+    if (!p) return;
+    list.push(p);
+    rank.set(p.slug, r.sort ?? 10_000 + i);
+  });
+  list.sort((a, b) => (rank.get(a.slug) ?? 0) - (rank.get(b.slug) ?? 0));
+  products.splice(0, products.length, ...list);
+  truffles.splice(0, truffles.length, ...list.filter((p) => lineOf(p) === "truffle"));
+  chocolates.splice(0, chocolates.length, ...list.filter((p) => lineOf(p) === "chocolate"));
+}
+
+// A new product's slug (its permanent id), from its English (or Arabic) name: unique, never reused.
+export function newSlug(name: string, taken: Iterable<string>): string {
+  const used = new Set([...baseProducts.map((p) => p.slug), ...taken]);
+  const base =
+    name
+      .toLowerCase()
+      .normalize("NFKD")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 40) || "item";
+  let slug = base;
+  for (let n = 2; used.has(slug); n++) slug = `${base}-${n}`;
+  return slug;
+}
+
+export const isBaseProduct = (slug: string) => baseProducts.some((p) => p.slug === slug);
+// A product exactly as in this file (before /admin changes).
+export const baseProduct = (slug: string) => baseProducts.find((p) => p.slug === slug) ?? null;
+
 export function getProduct(slug: string): Product | undefined {
   return products.find((p) => p.slug === slug);
 }
@@ -508,8 +642,6 @@ export const isMix = (p: Product) => mixParts(p).length > 0;
 // Calories per piece as shown: «38» for a flavor, «28–45» for a mixed jar (lowest to highest
 // of the flavors inside, from their labels). Never a made-up average.
 export const lineOf = (p: Product): ProductLine => p.line ?? "truffle";
-export const truffles = products.filter((p) => lineOf(p) === "truffle");
-export const chocolates = products.filter((p) => lineOf(p) === "chocolate");
 // Products the same line as this one (the «others» on a product page).
 export const sameLine = (p: Product) => products.filter((x) => x.slug !== p.slug && lineOf(x) === lineOf(p));
 
@@ -538,3 +670,5 @@ export const kcalUnitEn = (p: Product) =>
   p.kcalPer10g != null ? "per 10 g" : isMix(p) ? (lineOf(p) === "chocolate" ? "per 10 g, by flavor" : "per piece, by flavor") : "average piece";
 export const kcalUnitAr = (p: Product) =>
   p.kcalPer10g != null ? "سعرة لكل 10 غ" : isMix(p) ? (lineOf(p) === "chocolate" ? "سعرة لكل 10 غ حسب النكهة" : "سعرات القطعة حسب النكهة") : "متوسط سعرات القطعة";
+
+applyCatalog([]);

@@ -11,3 +11,4 @@ next-env.d.ts
 # Amplify (generated at build time by `ampx pipeline-deploy`)
 amplify_outputs.json
 .amplify
+.DS_Store

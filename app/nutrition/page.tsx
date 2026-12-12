@@ -4,6 +4,10 @@ import { chocolates, products } from "@/lib/products";
 import { FlavorCardLink, NutritionTop } from "@/components/NutritionTop";
 import { NutritionBar } from "@/components/NutritionBar";
 import { IconForward } from "@/components/LinkIcons";
+import { loadCatalog } from "@/lib/catalog-server";
+
+// The product list can change on /admin: rebuilt at most every 30 s.
+export const revalidate = 30;
 
 // Every flavor's calories, nutrition facts and ingredients: the list. Reached from the links
 // page (the jar's QR) and from the shop. Each flavor stays here even when it is not on sale,
@@ -16,7 +20,8 @@ export const metadata: Metadata = {
 
 const TAGS = ["بلا سكر مضاف", "خضار 60% وأكثر", "بلا مواد حافظة", "مكانها الثلاجة"];
 
-export default function NutritionPage() {
+export default async function NutritionPage() {
+  await loadCatalog();
   const flavors = products.filter((p) => p.nutrition);
   const chocs = chocolates.filter((p) => p.chocLabel);
   return (

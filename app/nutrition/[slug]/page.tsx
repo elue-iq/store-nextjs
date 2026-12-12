@@ -5,15 +5,21 @@ import { getProduct, lineOf, products, type Nutrition, type Product } from "@/li
 import { NutritionTop } from "@/components/NutritionTop";
 import { NutritionBar } from "@/components/NutritionBar";
 import { IconInfo } from "@/components/LinkIcons";
+import { loadCatalog } from "@/lib/catalog-server";
+
+// The product list can change on /admin: rebuilt at most every 30 s.
+export const revalidate = 30;
 
 // One flavor's calories, nutrition facts (same numbers as its printed label) and ingredients.
 // The chocolate line too: per 10 g and per 100 g, as on its label.
-export function generateStaticParams() {
+export async function generateStaticParams() {
+  await loadCatalog();
   return products.filter((p) => p.nutrition || p.chocLabel).map((p) => ({ slug: p.slug }));
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
+  await loadCatalog();
   const p = getProduct(slug);
   if (p?.chocLabel && lineOf(p) === "chocolate") {
     return {
@@ -48,6 +54,7 @@ function rows(n: Nutrition) {
 
 export default async function FlavorNutritionPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
+  await loadCatalog();
   const p = getProduct(slug);
   if (p?.chocLabel && lineOf(p) === "chocolate") return <ChocolateNutrition p={p} />;
   if (!p?.nutrition) notFound();
