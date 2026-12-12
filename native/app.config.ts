@@ -1,15 +1,24 @@
-// Two apps from one code base, picked by APP_VARIANT (set per build profile in eas.json, or before
-// `expo prebuild`):
+// Two apps from one code base. The git branch decides which one a build is (no flag to remember):
+// branch `amplify` (live) → production, any other branch (`dev`) → beta. APP_VARIANT=beta|production
+// overrides it (CI, EAS):
 // - production: «ÉLUE» (com.elueiq.app) for the App Store and Google Play, on the live backend.
 // - beta (and Expo Go): «ÉLUE Beta» (com.elueiq.app.beta) for TestFlight / Play internal testing,
 //   on the test site's backend, so trying things never touches real orders.
 
 // @ts-ignore: Node module, read by Expo when it builds (no Node types in the app).
+import { execSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { withAndroidManifest, withStringsXml, type ConfigPlugin } from "expo/config-plugins";
 import type { ConfigContext, ExpoConfig } from "expo/config";
 
-const live = process.env.APP_VARIANT === "production";
+function branch(): string {
+  try {
+    return execSync("git rev-parse --abbrev-ref HEAD", { stdio: ["ignore", "pipe", "ignore"] }).toString().trim();
+  } catch {
+    return "";
+  }
+}
+const live = process.env.APP_VARIANT ? process.env.APP_VARIANT === "production" : branch() === "amplify";
 const shown = live ? "ÉLUE" : "ÉLUE Beta";
 
 // Android: the name under the icon (the native project name stays plain letters, see `name`).

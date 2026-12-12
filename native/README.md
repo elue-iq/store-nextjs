@@ -19,7 +19,16 @@ cd native && npm install && npx expo start
 ```
 Notifications need a real build (not Expo Go).
 
-## Build and send to Apple (once per release)
+## Release flow (Xcode / Android Studio, later GitHub Actions)
+The git branch picks the app: `dev` → «ÉLUE Beta» (test backend), `amplify` → «ÉLUE» (live backend).
+```
+git checkout dev && git pull && cd native && npm install
+npx expo prebuild -p ios --clean          # then Xcode: Product → Archive → TestFlight (Beta)
+# happy? merge dev into amplify, then the same on branch amplify → App Store (ÉLUE)
+```
+Raise `ios.buildNumber` (and `android.versionCode`) in app.json before each upload.
+
+## Build and send to Apple with EAS (optional)
 ```
 npm install -g eas-cli
 cd ~/DEV/store-nextjs/native
