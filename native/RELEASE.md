@@ -17,7 +17,10 @@ Two apps come from the same code:
 > hand, open `native/ios/ELUEBeta.xcworkspace` (Beta) or `native/ios/ELUE.xcworkspace` (store),
 > the **.xcworkspace**, not the .xcodeproj.
 
-**Which app you build is decided by `expo prebuild`, not by Archive.** Always run the prebuild
+**Which app you build is decided by `expo prebuild`, not by Archive.**
+
+Before a prebuild: quit Xcode, and keep nothing of your own inside `native/ios` (move Xcode's export
+folders like `ELUEBeta 2026-…` to the Desktop): `prebuild --clean` deletes that folder. Always run the prebuild
 command below first. Then check the name and bundle ID before you upload.
 
 ---
@@ -84,7 +87,7 @@ needs the live backend to have the new features first.
 
 ### 3b. App Store (iPhone)
 ```
-cd ~/DEV/store-nextjs && git checkout amplify && git pull
+cd ~/DEV/store-nextjs && git checkout amplify -- && git pull
 cd native && npm install
 APP_VARIANT=production npx expo prebuild -p ios --clean
 grep -m1 PRODUCT_BUNDLE_IDENTIFIER ios/*.xcodeproj/project.pbxproj
@@ -98,7 +101,7 @@ xed ios
 
 ### 3c. Google Play (Android)
 ```
-cd ~/DEV/store-nextjs && git checkout amplify && git pull
+cd ~/DEV/store-nextjs && git checkout amplify -- && git pull
 cd native && npm install
 APP_VARIANT=production npx expo prebuild -p android --clean
 grep applicationId android/app/build.gradle
