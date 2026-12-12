@@ -22,6 +22,7 @@ export default function Home() {
   const insets = useSafeAreaInsets();
   const catalog = useCatalog();
   const cart = useCart();
+  const shown = (list: Product[]) => list.filter((p) => catalog.listed(p.slug) && !p.comingSoon);
   const [line, setLine] = useState<"truffle" | "chocolate">("truffle");
   // The categories, in a row you can swipe (more lines can be added later without changing the layout).
   const lines = [
@@ -29,7 +30,6 @@ export default function Home() {
     { id: "chocolate" as const, label: "شوكولاتة", list: chocolates },
   ].filter((l) => shown(l.list).length > 0);
   const [refreshing, setRefreshing] = useState(false);
-  const shown = (list: Product[]) => list.filter((p) => catalog.listed(p.slug) && !p.comingSoon);
   const current = lines.find((l) => l.id === line) ?? lines[0];
   const items = current ? shown(current.list) : [];
 
