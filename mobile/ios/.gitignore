@@ -1,9 +1,0 @@
-App/build
-App/Pods
-App/output
-DerivedData
-xcuserdata
-.DS_Store
-
-# Cordova plugins for Capacitor (none used)
-capacitor-cordova-ios-plugins
