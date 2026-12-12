@@ -12,6 +12,8 @@ import { backend } from "./config";
 
 const FIELDS =
   "slug available hidden discount nameAr nameEn price line images description nutritionImage ingredients allergens comingSoon custom sort createdAt";
+// A backend from before the products manager (e.g. live before a deploy) knows only these.
+const BASIC = "slug available hidden discount";
 
 let catalog: Catalog = catalogFrom(null);
 let version = 0;
@@ -21,11 +23,13 @@ const listeners = new Set<() => void>();
 
 export async function loadCatalog(): Promise<void> {
   try {
-    const d = await gql<{ listProductSettings: { items: ProductSettingRow[] } }>(
-      `query { listProductSettings(limit: 200) { items { ${FIELDS} } } }`,
-      {},
-      "key",
-    );
+    const ask = (fields: string) =>
+      gql<{ listProductSettings: { items: ProductSettingRow[] } }>(`query { listProductSettings(limit: 200) { items { ${fields} } } }`, {}, "key");
+    const d = await ask(FIELDS).catch((err) => {
+      // Older backend: still read sold out, hidden and discounts.
+      if (err instanceof Error && /FieldUndefined/.test(err.message)) return ask(BASIC);
+      throw err;
+    });
     const rows = d.listProductSettings?.items;
     if (!Array.isArray(rows)) {
       catalogStatus = "no rows";
