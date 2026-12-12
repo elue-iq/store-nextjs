@@ -1,5 +1,5 @@
 // The app's frame: ÉLUE's fonts, the cart, right-to-left layout, and the native tab bar
-// (a real iPhone / Android tab bar: الرئيسية، النكهات، السلة، حسابي).
+// (a real iPhone / Android tab bar: الرئيسية، طلباتي، السلة، حسابي).
 
 import { BodoniModa_400Regular, BodoniModa_400Regular_Italic, BodoniModa_500Medium } from "@expo-google-fonts/bodoni-moda";
 import { Cairo_400Regular, Cairo_500Medium, Cairo_600SemiBold, Cairo_700Bold, useFonts } from "@expo-google-fonts/cairo";
@@ -58,7 +58,7 @@ function AppEffects() {
     void appGiftStatus();
     return onNotificationTap((url) => {
       const order = url.match(/[?&]order=([^&]+)/)?.[1];
-      if (order) router.navigate({ pathname: "/account", params: { order: decodeURIComponent(order) } });
+      if (order) router.navigate({ pathname: "/orders", params: { order: decodeURIComponent(order) } });
       else if (url.startsWith("/account")) router.navigate("/account");
       else router.navigate("/");
     });
@@ -86,9 +86,9 @@ function Tabs() {
         <NativeTabs.Trigger.Label>الرئيسية</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: "house", selected: "house.fill" }} md="home" />
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="flavors">
-        <NativeTabs.Trigger.Label>النكهات</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf={{ default: "square.grid.2x2", selected: "square.grid.2x2.fill" }} md="grid_view" />
+      <NativeTabs.Trigger name="orders">
+        <NativeTabs.Trigger.Label>طلباتي</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf={{ default: "shippingbox", selected: "shippingbox.fill" }} md="local_shipping" />
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="cart">
         <NativeTabs.Trigger.Label>السلة</NativeTabs.Trigger.Label>

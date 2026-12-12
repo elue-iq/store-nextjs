@@ -1,162 +1,147 @@
-// Home: the hero, the truffles, the chocolate, why ÉLUE, and how delivery works.
-// The same words as the website's home page.
+// Home = the shop: a compact header with the cart, a short brand banner, the gift strip, the
+// category chips (ترافل / شوكولاتة) and the products as a tight grid with «+» on each photo.
+// The brand story lives in small cards at the bottom (tap → a sheet).
 
 import { Image } from "expo-image";
 import { router } from "expo-router";
-import { Platform, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useState } from "react";
+import { Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { chocolates, hasKcal, kcalText, sharedPoints, truffles } from "@shared/products";
-import { deliverySteps } from "@shared/site";
+import { chocolates, truffles, type Product } from "@shared/products";
 import { GiftBanner } from "@/components/GiftBanner";
-import { ProductCard } from "@/components/product";
-import { Button, Card, Logo, T } from "@/components/ui";
-import { catalogStatus, useCatalog } from "@/lib/catalog";
+import { ProductTile } from "@/components/product";
+import { Chip, Logo, T, Tappable, tap } from "@/components/ui";
+import { catalogStatus, loadCatalog, useCatalog } from "@/lib/catalog";
+import { useCart } from "@/lib/cart";
 import { isTestBackend } from "@/lib/config";
+import { INFO } from "@/lib/info";
 import { colors, fonts, siteImage, space } from "@/theme";
 
 export default function Home() {
   const insets = useSafeAreaInsets();
   const catalog = useCatalog();
-  const onSale = (list: typeof truffles) => list.filter((p) => !p.comingSoon && catalog.listed(p.slug));
+  const cart = useCart();
+  const [line, setLine] = useState<"truffle" | "chocolate">("truffle");
+  const [refreshing, setRefreshing] = useState(false);
+  const shown = (list: Product[]) => list.filter((p) => catalog.listed(p.slug) && !p.comingSoon);
+  const hasChoc = shown(chocolates).length > 0;
+  const items = shown(line === "chocolate" && hasChoc ? chocolates : truffles);
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.cream }}>
-    {/* «automatic»: starts below the clock and ends above the tab bar. */}
-    <ScrollView style={styles.screen} contentContainerStyle={{ paddingBottom: space.xxxl }} contentInsetAdjustmentBehavior="automatic">
-      {/* iPhone moves the page below the clock itself («automatic»); Android needs the room added. */}
-      <View style={[styles.top, { paddingTop: space.sm + (Platform.OS === "android" ? insets.top : 0) }]}>
-        <Logo width={92} />
-        {/* Which backend this build talks to, so a test build is never mistaken for the real app. */}
-        {isTestBackend ? <Text style={styles.testTag}>نسخة تجريبية · TEST · {catalogStatus}</Text> : null}
-      </View>
-      <GiftBanner style={{ marginHorizontal: space.lg, marginBottom: space.md }} />
-
-      <Image
-        source={{ uri: siteImage("/hero/truffle-fork.jpg") }}
-        style={styles.heroImg}
-        contentFit="cover"
-        transition={300}
-        accessibilityLabel="ترافل ÉLUE بالشوكولاتة الداكنة على شوكة"
-      />
-      <View style={styles.hero}>
-        <T v="h1" style={styles.heroTitle}>
-          سعرات قليلة ومتعة أكبر
-        </T>
-        <T v="body" style={styles.heroLede}>
-          أول براند عراقي جوكلت ترافلز بدون سكر مضاف.
-        </T>
-        <Button title="اطلب الان" kind="light" onPress={() => router.navigate("/flavors")} style={{ marginTop: space.lg, alignSelf: "flex-start" }} />
-        <View style={styles.kcalList}>
-          {onSale(truffles).filter(hasKcal).map((p) => (
-            <View key={p.slug} style={styles.kcalRow}>
-              <Text style={styles.kcalName}>{p.nameEn}</Text>
-              <Text style={styles.kcalNum}>{kcalText(p)} kcal</Text>
-            </View>
-          ))}
-        </View>
-      </View>
-
-      <Section title="النكهات">
-        <Grid items={onSale(truffles)} />
-        <Button title="السعرات والمكونات لكل نكهة" kind="quiet" onPress={() => router.navigate("/flavors")} style={{ marginTop: space.xl }} />
-      </Section>
-
-      {onSale(chocolates).length ? (
-        <Section title="شوكولاتة">
-          <Grid items={onSale(chocolates)} />
-        </Section>
-      ) : null}
-
-      <Section>
-        <T v="body">بدأت قصة الترافل بفرنسا قبل أكثر من 100 سنة، وانتشرت بسبب قوامها اللي يذوب بالفم.</T>
-        <T v="body" style={{ marginTop: space.sm }}>
-          وبـ ÉLUE عدنا تعريف هاي اللذّة على طريقتنا، فجمعنا الطعم الغني والقوام الكريمي مع السعرات المحسوبة.
-        </T>
-        <View style={{ marginTop: space.lg, gap: space.sm }}>
-          {sharedPoints.map((pt) => (
-            <T key={pt} v="label">
-              • {pt}
-            </T>
-          ))}
-        </View>
-      </Section>
-
-      <Section>
-        <Card style={{ backgroundColor: colors.sage }}>
-          <T v="h2">بكل فخر!</T>
-          <T v="title" style={{ marginTop: space.xs }}>
-            الترافل يتلف برّا الثلاجة… بس ليش؟
-          </T>
-          <T v="body" style={{ marginTop: space.sm }}>
-            لأن ما بيه سكر مضاف، ولا دهون، ولا مواد حافظة، وهي نفسها الأشياء اللي تخلّي الأكل يصمد برّا الثلاجة.
-          </T>
-        </Card>
-      </Section>
-
-      <Section title="شلون يوصلكم طلبكم">
-        {deliverySteps.map((s, i) => (
-          <View key={s.title} style={styles.step}>
-            <View style={styles.stepNum}>
-              <Text style={styles.stepNumText}>{i + 1}</Text>
-            </View>
-            <View style={{ flex: 1 }}>
-              <T v="label">{s.title}</T>
-              <T v="small">{s.text}</T>
-            </View>
+      <ScrollView
+        style={styles.screen}
+        contentContainerStyle={{ paddingBottom: space.xxl }}
+        contentInsetAdjustmentBehavior="automatic"
+        stickyHeaderIndices={[1]}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            tintColor={colors.terracotta}
+            onRefresh={async () => {
+              setRefreshing(true);
+              await loadCatalog();
+              setRefreshing(false);
+            }}
+          />
+        }
+      >
+        {/* 0: header (logo + cart) */}
+        <View style={[styles.header, { paddingTop: space.sm + (Platform.OS === "android" ? insets.top : 0) }]}>
+          <View>
+            <Logo width={76} />
+            {isTestBackend ? <Text style={styles.testTag}>TEST · {catalogStatus}</Text> : null}
           </View>
-        ))}
-      </Section>
-    </ScrollView>
-    {/* Cream behind the clock and battery, so the page never scrolls under them. */}
-    <View pointerEvents="none" style={[styles.statusCover, { height: insets.top }]} />
-    </View>
-  );
-}
-
-function Section({ title, children }: { title?: string; children: React.ReactNode }) {
-  return (
-    <View style={styles.section}>
-      {title ? <T v="h2" style={{ marginBottom: space.lg }}>{title}</T> : null}
-      {children}
-    </View>
-  );
-}
-
-function Grid({ items }: { items: typeof truffles }) {
-  return (
-    <View style={styles.grid}>
-      {items.map((p) => (
-        <View key={p.slug} style={styles.cell}>
-          <ProductCard product={p} href={`/product/${p.slug}`} />
+          <Pressable accessibilityRole="button" accessibilityLabel={`السلة: ${cart.count}`} hitSlop={8} onPress={() => (tap(), router.navigate("/cart"))} style={styles.cartBtn}>
+            <BagIcon />
+            {cart.count > 0 ? (
+              <View style={styles.badge}>
+                <Text style={styles.badgeText}>{cart.count}</Text>
+              </View>
+            ) : null}
+          </Pressable>
         </View>
-      ))}
+
+        {/* 1: sticky — the categories */}
+        <View style={styles.chips}>
+          <Chip label="ترافل" on={line === "truffle" || !hasChoc} onPress={() => setLine("truffle")} />
+          {hasChoc ? <Chip label="شوكولاتة" on={line === "chocolate"} onPress={() => setLine("chocolate")} /> : null}
+        </View>
+
+        {/* The brand banner: compact, the product first. */}
+        <View style={styles.pad}>
+          <View style={styles.hero}>
+            <View style={styles.heroText}>
+              <Text style={styles.heroTitle}>سعرات قليلة{"\n"}ومتعة أكبر</Text>
+              <Text style={styles.heroSub}>ترافل بدون سكر مضاف</Text>
+            </View>
+            <Image source={{ uri: siteImage("/hero/truffle-fork.jpg") }} style={styles.heroImg} contentFit="cover" accessibilityLabel="ترافل ÉLUE" />
+          </View>
+          <GiftBanner style={{ marginTop: space.md }} />
+        </View>
+
+        <View style={[styles.pad, styles.grid]}>
+          {items.map((p) => (
+            <View key={p.slug} style={styles.cell}>
+              <ProductTile product={p} href={`/product/${p.slug}`} />
+            </View>
+          ))}
+        </View>
+
+        <T v="title" style={[styles.pad, { marginTop: space.xl }]}>
+          عن ÉLUE
+        </T>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.cards}>
+          {INFO.map((i) => (
+            <Tappable key={i.id} label={i.title} onPress={() => router.push(`/info/${i.id}`)} style={styles.infoCard}>
+              <Text style={styles.infoTitle}>{i.title}</Text>
+              <Text style={styles.infoTeaser} numberOfLines={2}>
+                {i.teaser}
+              </Text>
+              <Text style={styles.infoMore}>اقرأ ←</Text>
+            </Tappable>
+          ))}
+        </ScrollView>
+      </ScrollView>
+      {/* Cream behind the clock and battery, so the page never scrolls under them. */}
+      <View pointerEvents="none" style={[styles.statusCover, { height: insets.top }]} />
+    </View>
+  );
+}
+
+// A shopping bag outline (no icon font needed).
+function BagIcon() {
+  return (
+    <View style={styles.bag}>
+      <View style={styles.bagHandle} />
+      <View style={styles.bagBody} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  testTag: { fontFamily: fonts.arSemi, fontSize: 12, color: colors.terracotta, marginTop: 4 },
   screen: { flex: 1, backgroundColor: colors.cream, direction: "rtl" },
   statusCover: { position: "absolute", top: 0, left: 0, right: 0, backgroundColor: colors.cream },
-  top: { alignItems: "center", paddingBottom: space.md, backgroundColor: colors.cream },
-  heroImg: { width: "100%", height: 300, backgroundColor: colors.hero },
-  hero: { backgroundColor: colors.hero, padding: space.xl, paddingBottom: space.xxl },
-  heroTitle: { color: colors.cream, fontSize: 34, lineHeight: 48 },
-  heroLede: { color: colors.cream, marginTop: space.sm, opacity: 0.95 },
-  kcalList: { marginTop: space.xl, gap: space.sm },
-  kcalRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: "rgba(245,239,230,0.4)",
-    paddingBottom: space.sm,
-  },
-  kcalName: { fontFamily: fonts.display, fontSize: 16, color: colors.cream },
-  kcalNum: { fontFamily: fonts.displayMedium, fontSize: 16, color: colors.cream },
-  section: { paddingHorizontal: space.lg, paddingTop: space.xxl },
-  grid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: space.xl },
-  cell: { width: "47.5%" },
-  step: { flexDirection: "row", gap: space.md, alignItems: "flex-start", marginBottom: space.lg },
-  stepNum: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.terracotta, alignItems: "center", justifyContent: "center" },
-  stepNumText: { color: colors.cream, fontFamily: fonts.arBold, fontSize: 15 },
+  pad: { paddingHorizontal: space.lg },
+  header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: space.lg, paddingBottom: space.sm, backgroundColor: colors.cream },
+  testTag: { fontFamily: fonts.arSemi, fontSize: 10, color: colors.terracotta, marginTop: 2 },
+  cartBtn: { width: 40, height: 40, alignItems: "center", justifyContent: "center" },
+  bag: { width: 22, height: 24, alignItems: "center" },
+  bagHandle: { width: 10, height: 8, borderWidth: 1.8, borderBottomWidth: 0, borderColor: colors.ink, borderTopLeftRadius: 6, borderTopRightRadius: 6 },
+  bagBody: { width: 20, height: 16, borderWidth: 1.8, borderColor: colors.ink, borderRadius: 4 },
+  badge: { position: "absolute", top: 2, right: 0, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: colors.terracotta, alignItems: "center", justifyContent: "center", paddingHorizontal: 4 },
+  badgeText: { color: colors.cream, fontSize: 11, fontFamily: fonts.arBold, lineHeight: 16 },
+  chips: { flexDirection: "row", gap: space.sm, paddingHorizontal: space.lg, paddingVertical: space.sm, backgroundColor: colors.cream },
+  hero: { flexDirection: "row", height: 140, borderRadius: 16, overflow: "hidden", backgroundColor: colors.hero, marginTop: space.xs },
+  heroText: { flex: 1, padding: space.lg, justifyContent: "center", gap: space.xs },
+  heroTitle: { fontFamily: fonts.arBold, fontSize: 20, lineHeight: 30, color: colors.cream, writingDirection: "rtl" },
+  heroSub: { fontFamily: fonts.ar, fontSize: 13, color: colors.cream, opacity: 0.9, writingDirection: "rtl" },
+  heroImg: { width: 140, height: "100%" },
+  grid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: space.xl, marginTop: space.lg },
+  cell: { width: "48%" },
+  cards: { gap: space.md, paddingHorizontal: space.lg, paddingTop: space.md },
+  infoCard: { width: 180, padding: space.lg, borderRadius: 14, backgroundColor: colors.paper, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, gap: space.xs },
+  infoTitle: { fontFamily: fonts.arBold, fontSize: 15, color: colors.ink, writingDirection: "rtl" },
+  infoTeaser: { fontFamily: fonts.ar, fontSize: 13, lineHeight: 20, color: colors.muted, writingDirection: "rtl" },
+  infoMore: { fontFamily: fonts.arSemi, fontSize: 13, color: colors.terracotta, marginTop: space.xs, writingDirection: "rtl" },
 });

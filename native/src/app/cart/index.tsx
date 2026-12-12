@@ -42,7 +42,7 @@ export default function CartScreen() {
         <T v="small" style={{ marginTop: space.xs }}>
           اختاروا نكهاتكم وتنضاف هنا.
         </T>
-        <Button title="شوفوا النكهات" onPress={() => router.navigate("/flavors")} style={{ marginTop: space.xl, alignSelf: "stretch" }} />
+        <Button title="تسوّقوا" onPress={() => router.navigate("/")} style={{ marginTop: space.xl, alignSelf: "stretch" }} />
       </View>
     );
   }
