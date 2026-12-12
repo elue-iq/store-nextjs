@@ -1,0 +1,115 @@
+# Releasing the ÉLUE app (iOS + Android)
+
+Two apps come from the same code:
+
+| | ÉLUE Beta | ÉLUE |
+|---|---|---|
+| For | testing (you and the team) | customers |
+| Bundle / package | `com.elueiq.app.beta` | `com.elueiq.app` |
+| Backend | dev (test orders) | live (real orders) |
+| Branch | `dev` | `amplify` |
+| Goes to | TestFlight «ÉLUE Beta» / your phone | App Store / Google Play |
+| Home screen shows | «نسخة تجريبية · TEST» under the logo | nothing |
+
+**Which app you build is decided by `expo prebuild`, not by Archive.** Always run the prebuild
+command below first. Then check the name and bundle ID before you upload.
+
+---
+
+## 0. Before every new upload: raise the numbers
+
+In `native/app.json`:
+- `version`: what people see (e.g. `1.2.0` → `1.2.1`). Raise it for a new release.
+- `ios.buildNumber`: **must go up on every upload** (e.g. `"12"` → `"13"`).
+- `android.versionCode`: **must go up on every upload** (e.g. `10` → `11`).
+
+Then run the prebuild (step 1), so Xcode and Android Studio pick the numbers up.
+
+---
+
+## 1. Beta → TestFlight (iPhone)
+
+```
+cd ~/DEV/store-nextjs && git checkout dev && git pull
+cd native && npm install
+APP_VARIANT=beta npx expo prebuild -p ios --clean
+grep -m1 PRODUCT_BUNDLE_IDENTIFIER ios/*.xcodeproj/project.pbxproj
+xed ios
+```
+- The `grep` line must print **`com.elueiq.app.beta`**. If it prints `com.elueiq.app`, stop.
+- In Xcode, check that the target's **General** tab shows **ÉLUE Beta** and **com.elueiq.app.beta**.
+- Then: device = **Any iOS Device** → **Product → Archive** → **Distribute App** → **TestFlight**.
+- In TestFlight it appears under **ÉLUE Beta**. Open it and look for «نسخة تجريبية · TEST» under the logo.
+
+## 2. Beta on Android (emulator or your phone)
+
+```
+cd ~/DEV/store-nextjs && git checkout dev && git pull
+cd native && npm install
+APP_VARIANT=beta npx expo prebuild -p android --clean
+grep applicationId android/app/build.gradle
+open -a "Android Studio" android
+```
+- The `grep` line must show **`com.elueiq.app.beta`**.
+- In Android Studio press **Run ▶**. If the app shows a red "Unable to load script" screen, that's a
+  debug build looking for Metro. Start it in a second Terminal tab:
+  ```
+  cd ~/DEV/store-nextjs/native && npx expo start
+  adb reverse tcp:8081 tcp:8081
+  ```
+  Then press R twice in the emulator.
+
+---
+
+## 3. Going live (production)
+
+### 3a. The website and backend first
+Tell Claude **"deploy"**. It merges `dev` into `amplify` and checks the build. Or run it yourself:
+```
+cd ~/DEV/store-nextjs
+git fetch -q origin && git checkout -q -B amplify origin/amplify && git merge origin/dev --no-edit -q && git push -q origin amplify && git checkout -q dev
+```
+Wait until the `amplify` build is green in the Amplify console (about 10–15 min). The live app
+needs the live backend to have the new features first.
+
+### 3b. App Store (iPhone)
+```
+cd ~/DEV/store-nextjs && git checkout amplify && git pull
+cd native && npm install
+APP_VARIANT=production npx expo prebuild -p ios --clean
+grep -m1 PRODUCT_BUNDLE_IDENTIFIER ios/*.xcodeproj/project.pbxproj
+xed ios
+```
+- The `grep` line must print **`com.elueiq.app`** (no `.beta`). Xcode should show **ÉLUE**.
+- **Product → Archive → Distribute App → App Store Connect**.
+- In App Store Connect open **ÉLUE**, then: **+** next to iOS App → the new version number →
+  pick the build → fill in "What's New" → **Submit for Review**. Review is usually 1–2 days.
+- When you're done: `git checkout dev`.
+
+### 3c. Google Play (Android)
+```
+cd ~/DEV/store-nextjs && git checkout amplify && git pull
+cd native && npm install
+APP_VARIANT=production npx expo prebuild -p android --clean
+grep applicationId android/app/build.gradle
+open -a "Android Studio" android
+```
+- The `grep` line must show **`com.elueiq.app`**.
+- **Build → Generate Signed App Bundle or APK → Android App Bundle**
+  - Key store: `/Users/sadeq/DEV/Keys/elue-release.jks`, alias `elue-release`. You type the passwords yourself.
+  - Build variant: **release**.
+- Upload the `.aab` (in `android/app/release/`) to Play Console → testing track or Production.
+- **Never lose `elue-release.jks` or its passwords.** Keep a backup somewhere safe.
+- When you're done: `git checkout dev`.
+
+---
+
+## Quick checks if something looks wrong
+
+| You see | Meaning | Fix |
+|---|---|---|
+| TestFlight shows «ÉLUE» instead of «ÉLUE Beta» | you archived the production project | redo step 1 and check the `grep` line |
+| No «نسخة تجريبية · TEST» on the home screen | you're on the live backend | that's expected for ÉLUE; for Beta, redo step 1 |
+| Changes from the admin don't show in the live app | not deployed yet | step 3a |
+| «… · error: …» under the logo (Beta only) | the product list didn't load | send Claude that line |
+| Upload refused: build number already used | number not raised | step 0 |

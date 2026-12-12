@@ -19,7 +19,9 @@ cd native && npm install && npx expo start
 ```
 Notifications need a real build (not Expo Go).
 
-## Release flow (Xcode / Android Studio, later GitHub Actions)
+## Release flow: see RELEASE.md (step by step, with every command)
+
+## Release flow (short)
 The git branch picks the app: `dev` → «ÉLUE Beta» (test backend), `amplify` → «ÉLUE» (live backend).
 ```
 git checkout dev && git pull && cd native && npm install
