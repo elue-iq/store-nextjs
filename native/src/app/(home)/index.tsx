@@ -3,7 +3,7 @@
 // The brand story lives in small cards at the bottom (tap → a sheet).
 
 import { Image } from "expo-image";
-import { SymbolView } from "expo-symbols";
+import Svg, { Path } from "react-native-svg";
 import { router } from "expo-router";
 import { useState } from "react";
 import { Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -59,7 +59,7 @@ export default function Home() {
             {isTestBackend ? <Text style={styles.testTag}>TEST · {catalogStatus}</Text> : null}
           </View>
           <Pressable accessibilityRole="button" accessibilityLabel={`السلة: ${cart.count}`} hitSlop={8} onPress={() => (tap(), router.navigate("/cart"))} style={styles.cartBtn}>
-            <SymbolView name={{ ios: "bag" }} size={24} tintColor={colors.ink} fallback={<BagIcon />} />
+            <BagIcon />
             {cart.count > 0 ? (
               <View style={styles.badge}>
                 <Text style={styles.badgeText}>{cart.count}</Text>
@@ -119,13 +119,13 @@ export default function Home() {
   );
 }
 
-// A shopping bag outline (no icon font needed).
+// A shopping bag outline, the same on iPhone and Android.
 function BagIcon() {
   return (
-    <View style={styles.bag}>
-      <View style={styles.bagHandle} />
-      <View style={styles.bagBody} />
-    </View>
+    <Svg width={26} height={26} viewBox="0 0 24 24" fill="none" stroke={colors.ink} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M5 7.5h14l-1.1 12.1a1.6 1.6 0 0 1-1.6 1.4H7.7a1.6 1.6 0 0 1-1.6-1.4L5 7.5z" />
+      <Path d="M9 10V6.5a3 3 0 0 1 6 0V10" />
+    </Svg>
   );
 }
 
@@ -136,9 +136,6 @@ const styles = StyleSheet.create({
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: space.lg, paddingBottom: space.sm, backgroundColor: colors.cream },
   testTag: { fontFamily: fonts.arSemi, fontSize: 10, color: colors.terracotta, marginTop: 2 },
   cartBtn: { width: 40, height: 40, alignItems: "center", justifyContent: "center" },
-  bag: { width: 22, height: 24, alignItems: "center" },
-  bagHandle: { width: 10, height: 8, borderWidth: 1.8, borderBottomWidth: 0, borderColor: colors.ink, borderTopLeftRadius: 6, borderTopRightRadius: 6 },
-  bagBody: { width: 20, height: 16, borderWidth: 1.8, borderColor: colors.ink, borderRadius: 4 },
   badge: { position: "absolute", top: 2, right: 0, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: colors.terracotta, alignItems: "center", justifyContent: "center", paddingHorizontal: 4 },
   // Numbers in the system font: Cairo's digits sit off-centre in small circles.
   badgeText: { color: colors.cream, fontSize: 11, fontWeight: "700", lineHeight: 13, fontVariant: ["tabular-nums"] },
