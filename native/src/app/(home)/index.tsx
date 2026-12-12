@@ -11,6 +11,7 @@ import { GiftBanner } from "@/components/GiftBanner";
 import { ProductCard } from "@/components/product";
 import { Button, Card, Logo, T } from "@/components/ui";
 import { useCatalog } from "@/lib/catalog";
+import { isTestBackend } from "@/lib/config";
 import { colors, fonts, siteImage, space } from "@/theme";
 
 export default function Home() {
@@ -25,6 +26,8 @@ export default function Home() {
       {/* iPhone moves the page below the clock itself («automatic»); Android needs the room added. */}
       <View style={[styles.top, { paddingTop: space.sm + (Platform.OS === "android" ? insets.top : 0) }]}>
         <Logo width={92} />
+        {/* Which backend this build talks to, so a test build is never mistaken for the real app. */}
+        {isTestBackend ? <Text style={styles.testTag}>نسخة تجريبية · TEST</Text> : null}
       </View>
       <GiftBanner style={{ marginHorizontal: space.lg, marginBottom: space.md }} />
 
@@ -132,6 +135,7 @@ function Grid({ items }: { items: typeof truffles }) {
 }
 
 const styles = StyleSheet.create({
+  testTag: { fontFamily: fonts.arSemi, fontSize: 12, color: colors.terracotta, marginTop: 4 },
   screen: { flex: 1, backgroundColor: colors.cream, direction: "rtl" },
   statusCover: { position: "absolute", top: 0, left: 0, right: 0, backgroundColor: colors.cream },
   top: { alignItems: "center", paddingBottom: space.md, backgroundColor: colors.cream },

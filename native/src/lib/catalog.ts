@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { AppState } from "react-native";
 import { catalogFrom, type Catalog, type ProductSettingRow } from "@shared/product-settings";
 import { gql } from "./api";
+import { backend } from "./config";
 
 const FIELDS =
   "slug available hidden discount nameAr nameEn price line images description nutritionImage ingredients allergens comingSoon custom sort createdAt";
@@ -24,11 +25,14 @@ export async function loadCatalog(): Promise<void> {
       "key",
     );
     const rows = d.listProductSettings?.items;
-    if (!Array.isArray(rows)) return;
+    if (!Array.isArray(rows)) return console.warn("catalog: no rows", backend.stage);
     catalog = catalogFrom(rows);
     version++;
     listeners.forEach((f) => f());
-  } catch {}
+  } catch (err) {
+    // Shown in Xcode / Metro logs: e.g. the live backend before the products manager is deployed.
+    console.warn("catalog read failed", backend.stage, err instanceof Error ? err.message : err);
+  }
 }
 
 let watching = false;
