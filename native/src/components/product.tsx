@@ -224,7 +224,8 @@ const styles = StyleSheet.create({
   mini: { flexDirection: "row", alignItems: "center", height: 36, borderRadius: 18, backgroundColor: colors.cocoa, paddingHorizontal: 4 },
   miniBtn: { width: 30, height: 30, alignItems: "center", justifyContent: "center" },
   miniText: { fontSize: 20, lineHeight: 24, color: colors.cream, fontFamily: fonts.arSemi },
-  miniQty: { minWidth: 18, textAlign: "center", fontSize: 15, lineHeight: 20, color: colors.cream, fontFamily: fonts.arSemi, includeFontPadding: false },
+  // The system font for the number: Cairo's digits sit high in a small pill.
+  miniQty: { minWidth: 18, textAlign: "center", fontSize: 15, fontWeight: "600", lineHeight: 18, color: colors.cream, fontVariant: ["tabular-nums"] },
   tile: { width: "100%", borderRadius: radius.label, alignItems: "center", justifyContent: "center", gap: space.sm, padding: space.lg },
   tileName: { fontFamily: fonts.arSemi, fontSize: 15, lineHeight: 22, color: colors.cream, textAlign: "center" },
   tileKcal: { fontFamily: fonts.display, fontSize: 14, color: colors.cream, writingDirection: "ltr" },
@@ -244,5 +245,5 @@ const styles = StyleSheet.create({
   },
   stepBtn: { width: 32, height: 32, alignItems: "center", justifyContent: "center" },
   stepText: { fontSize: 22, color: colors.cocoa, fontFamily: fonts.ar },
-  stepValue: { minWidth: 24, textAlign: "center", fontSize: 17, color: colors.ink, fontFamily: fonts.arSemi },
+  stepValue: { minWidth: 24, textAlign: "center", fontSize: 17, fontWeight: "600", lineHeight: 21, color: colors.ink, fontVariant: ["tabular-nums"] },
 });

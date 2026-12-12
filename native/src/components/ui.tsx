@@ -186,7 +186,7 @@ export function Group({ children, style }: { children: ReactNode; style?: StyleP
 }
 
 const styles = StyleSheet.create({
-  chip: { height: 36, paddingHorizontal: space.lg, borderRadius: radius.control, backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.line, alignItems: "center", justifyContent: "center" },
+  chip: { height: 36, paddingHorizontal: space.xl, borderRadius: radius.control, backgroundColor: colors.paper, borderWidth: 1, borderColor: colors.line, alignItems: "center", justifyContent: "center" },
   chipOn: { backgroundColor: colors.cocoa, borderColor: colors.cocoa },
   chipText: { fontFamily: fonts.arSemi, fontSize: 14, color: colors.ink },
   group: { backgroundColor: colors.white, borderRadius: 12, overflow: "hidden" },

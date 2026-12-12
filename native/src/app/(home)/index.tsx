@@ -3,6 +3,7 @@
 // The brand story lives in small cards at the bottom (tap → a sheet).
 
 import { Image } from "expo-image";
+import { SymbolView } from "expo-symbols";
 import { router } from "expo-router";
 import { useState } from "react";
 import { Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -22,10 +23,15 @@ export default function Home() {
   const catalog = useCatalog();
   const cart = useCart();
   const [line, setLine] = useState<"truffle" | "chocolate">("truffle");
+  // The categories, in a row you can swipe (more lines can be added later without changing the layout).
+  const lines = [
+    { id: "truffle" as const, label: "ترافل", list: truffles },
+    { id: "chocolate" as const, label: "شوكولاتة", list: chocolates },
+  ].filter((l) => shown(l.list).length > 0);
   const [refreshing, setRefreshing] = useState(false);
   const shown = (list: Product[]) => list.filter((p) => catalog.listed(p.slug) && !p.comingSoon);
-  const hasChoc = shown(chocolates).length > 0;
-  const items = shown(line === "chocolate" && hasChoc ? chocolates : truffles);
+  const current = lines.find((l) => l.id === line) ?? lines[0];
+  const items = current ? shown(current.list) : [];
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.cream }}>
@@ -53,7 +59,7 @@ export default function Home() {
             {isTestBackend ? <Text style={styles.testTag}>TEST · {catalogStatus}</Text> : null}
           </View>
           <Pressable accessibilityRole="button" accessibilityLabel={`السلة: ${cart.count}`} hitSlop={8} onPress={() => (tap(), router.navigate("/cart"))} style={styles.cartBtn}>
-            <BagIcon />
+            <SymbolView name={{ ios: "bag" }} size={24} tintColor={colors.ink} fallback={<BagIcon />} />
             {cart.count > 0 ? (
               <View style={styles.badge}>
                 <Text style={styles.badgeText}>{cart.count}</Text>
@@ -63,9 +69,13 @@ export default function Home() {
         </View>
 
         {/* 1: sticky — the categories */}
-        <View style={styles.chips}>
-          <Chip label="ترافل" on={line === "truffle" || !hasChoc} onPress={() => setLine("truffle")} />
-          {hasChoc ? <Chip label="شوكولاتة" on={line === "chocolate"} onPress={() => setLine("chocolate")} /> : null}
+        {/* The sticky header replaces its child's own style, so the row sits one level inside. */}
+        <View style={{ backgroundColor: colors.cream }}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+            {lines.map((l) => (
+              <Chip key={l.id} label={l.label} on={current?.id === l.id} onPress={() => setLine(l.id)} />
+            ))}
+          </ScrollView>
         </View>
 
         {/* The brand banner: compact, the product first. */}
@@ -130,8 +140,9 @@ const styles = StyleSheet.create({
   bagHandle: { width: 10, height: 8, borderWidth: 1.8, borderBottomWidth: 0, borderColor: colors.ink, borderTopLeftRadius: 6, borderTopRightRadius: 6 },
   bagBody: { width: 20, height: 16, borderWidth: 1.8, borderColor: colors.ink, borderRadius: 4 },
   badge: { position: "absolute", top: 2, right: 0, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: colors.terracotta, alignItems: "center", justifyContent: "center", paddingHorizontal: 4 },
-  badgeText: { color: colors.cream, fontSize: 11, fontFamily: fonts.arBold, lineHeight: 16 },
-  chips: { flexDirection: "row", gap: space.sm, paddingHorizontal: space.lg, paddingVertical: space.sm, backgroundColor: colors.cream },
+  // Numbers in the system font: Cairo's digits sit off-centre in small circles.
+  badgeText: { color: colors.cream, fontSize: 11, fontWeight: "700", lineHeight: 13, fontVariant: ["tabular-nums"] },
+  chips: { flexDirection: "row", gap: space.sm, paddingHorizontal: space.lg, paddingVertical: space.sm },
   hero: { flexDirection: "row", height: 140, borderRadius: 16, overflow: "hidden", backgroundColor: colors.hero, marginTop: space.xs },
   heroText: { flex: 1, padding: space.lg, justifyContent: "center", gap: space.xs },
   heroTitle: { fontFamily: fonts.arBold, fontSize: 20, lineHeight: 30, color: colors.cream, writingDirection: "rtl" },
