@@ -11,6 +11,12 @@ Two apps come from the same code:
 | Goes to | TestFlight «ÉLUE Beta» / your phone | App Store / Google Play |
 | Home screen shows | «نسخة تجريبية · TEST» under the logo | nothing |
 
+> ⚠️ **Open the right folder.** The app is `~/DEV/store-nextjs/native/ios`. The folder
+> `~/DEV/store-nextjs/mobile/` is the **old** app (the website inside a frame): never open or
+> archive it. `xed ios` (run inside `native`) always opens the right project. If you open it by
+> hand, open `native/ios/ELUEBeta.xcworkspace` (Beta) or `native/ios/ELUE.xcworkspace` (store),
+> the **.xcworkspace**, not the .xcodeproj.
+
 **Which app you build is decided by `expo prebuild`, not by Archive.** Always run the prebuild
 command below first. Then check the name and bundle ID before you upload.
 
@@ -37,6 +43,8 @@ grep -m1 PRODUCT_BUNDLE_IDENTIFIER ios/*.xcodeproj/project.pbxproj
 xed ios
 ```
 - The `grep` line must print **`com.elueiq.app.beta`**. If it prints `com.elueiq.app`, stop.
+- Xcode's title bar must say **ELUEBeta** (not "App"). If it says "App", you opened the old
+  `mobile` folder: close it and run `xed ios` from `~/DEV/store-nextjs/native`.
 - In Xcode, check that the target's **General** tab shows **ÉLUE Beta** and **com.elueiq.app.beta**.
 - Then: device = **Any iOS Device** → **Product → Archive** → **Distribute App** → **TestFlight**.
 - In TestFlight it appears under **ÉLUE Beta**. Open it and look for «نسخة تجريبية · TEST» under the logo.
