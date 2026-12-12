@@ -1,6 +1,7 @@
 // «السلة»: what's in the cart, the total, and the free delivery hint.
 // «إتمام الطلب» opens the checkout (sign-in, delivery details, the order).
 
+import { GiftBanner } from "@/components/GiftBanner";
 import { router } from "expo-router";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { getProduct } from "@shared/products";
@@ -49,6 +50,7 @@ export default function CartScreen() {
         );
       })}
 
+      <GiftBanner style={{ marginTop: space.lg }} />
       <Card style={{ marginTop: space.lg }}>
         <View style={styles.total}>
           <T v="title">المجموع</T>

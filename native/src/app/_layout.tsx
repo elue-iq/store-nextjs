@@ -64,7 +64,10 @@ function AppEffects() {
     });
   }, []);
   useEffect(() => {
-    if (auth.status !== "loading") void refreshIfOn(auth.status === "signedIn");
+    if (auth.status !== "loading") {
+      void refreshIfOn(auth.status === "signedIn");
+      void appGiftStatus(); // again after sign-in: the customer's own clock and "already used"
+    }
   }, [auth.status]);
   return null;
 }

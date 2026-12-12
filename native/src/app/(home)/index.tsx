@@ -7,6 +7,7 @@ import { Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { chocolates, hasKcal, kcalText, sharedPoints, truffles } from "@shared/products";
 import { deliverySteps } from "@shared/site";
+import { GiftBanner } from "@/components/GiftBanner";
 import { ProductCard } from "@/components/product";
 import { Button, Card, Logo, T } from "@/components/ui";
 import { colors, fonts, siteImage, space } from "@/theme";
@@ -23,6 +24,7 @@ export default function Home() {
       <View style={[styles.top, { paddingTop: space.sm + (Platform.OS === "android" ? insets.top : 0) }]}>
         <Logo width={92} />
       </View>
+      <GiftBanner style={{ marginHorizontal: space.lg, marginBottom: space.md }} />
 
       <Image
         source={{ uri: siteImage("/hero/truffle-fork.jpg") }}
