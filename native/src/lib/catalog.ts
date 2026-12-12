@@ -15,6 +15,8 @@ const FIELDS =
 
 let catalog: Catalog = catalogFrom(null);
 let version = 0;
+// What happened on the last read, shown on the test backend's home screen.
+export let catalogStatus = "…";
 const listeners = new Set<() => void>();
 
 export async function loadCatalog(): Promise<void> {
@@ -25,12 +27,20 @@ export async function loadCatalog(): Promise<void> {
       "key",
     );
     const rows = d.listProductSettings?.items;
-    if (!Array.isArray(rows)) return console.warn("catalog: no rows", backend.stage);
+    if (!Array.isArray(rows)) {
+      catalogStatus = "no rows";
+      listeners.forEach((f) => f());
+      return console.warn("catalog: no rows", backend.stage);
+    }
     catalog = catalogFrom(rows);
+    catalogStatus = `${rows.length} settings ✓`;
     version++;
     listeners.forEach((f) => f());
   } catch (err) {
     // Shown in Xcode / Metro logs: e.g. the live backend before the products manager is deployed.
+    catalogStatus = `error: ${err instanceof Error ? err.message : String(err)}`.slice(0, 120);
+    version++;
+    listeners.forEach((f) => f());
     console.warn("catalog read failed", backend.stage, err instanceof Error ? err.message : err);
   }
 }

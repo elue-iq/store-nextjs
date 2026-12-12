@@ -10,7 +10,7 @@ import { deliverySteps } from "@shared/site";
 import { GiftBanner } from "@/components/GiftBanner";
 import { ProductCard } from "@/components/product";
 import { Button, Card, Logo, T } from "@/components/ui";
-import { useCatalog } from "@/lib/catalog";
+import { catalogStatus, useCatalog } from "@/lib/catalog";
 import { isTestBackend } from "@/lib/config";
 import { colors, fonts, siteImage, space } from "@/theme";
 
@@ -27,7 +27,7 @@ export default function Home() {
       <View style={[styles.top, { paddingTop: space.sm + (Platform.OS === "android" ? insets.top : 0) }]}>
         <Logo width={92} />
         {/* Which backend this build talks to, so a test build is never mistaken for the real app. */}
-        {isTestBackend ? <Text style={styles.testTag}>نسخة تجريبية · TEST</Text> : null}
+        {isTestBackend ? <Text style={styles.testTag}>نسخة تجريبية · TEST · {catalogStatus}</Text> : null}
       </View>
       <GiftBanner style={{ marginHorizontal: space.lg, marginBottom: space.md }} />
 
