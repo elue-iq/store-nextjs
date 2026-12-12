@@ -7762,3 +7762,30 @@ body:has(.stage-banner) .site-header {
 #flavors {
   scroll-margin-top: 5.5rem;
 }
+
+/* /admin «المنتجات»: the product editor (components/AdminProductEditor.tsx). */
+.products-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 24px; }
+.stock-item__thumb { width: 48px; height: 48px; border-radius: 8px; object-fit: cover; background: var(--sand); flex: none; }
+.stock-item__editor { flex-basis: 100%; width: 100%; }
+.product-editor { background: var(--paper); border: 1px solid var(--sand); border-radius: 12px; padding: 16px; margin: 12px 0; }
+.product-editor h3 { font-size: 1rem; margin: 18px 0 6px; }
+.product-editor__id code { background: var(--sand); padding: 2px 6px; border-radius: 6px; }
+.product-editor__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+.product-editor label { display: flex; flex-direction: column; gap: 4px; font-size: 0.9rem; }
+.product-editor input:not([type="checkbox"]), .product-editor select, .product-editor textarea { font: inherit; padding: 8px 10px; border: 1px solid var(--sand-deep); border-radius: 8px; background: #fff; }
+.product-editor__wide textarea { width: 100%; }
+.product-editor__photos { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px; }
+.product-editor__photos li { position: relative; aspect-ratio: 1; border-radius: 10px; overflow: hidden; background: var(--sand); }
+.product-editor__photos img { width: 100%; height: 100%; object-fit: cover; }
+.product-editor__main { position: absolute; top: 6px; inset-inline-start: 6px; background: var(--terracotta); color: var(--cream); font-size: 0.75rem; padding: 2px 6px; border-radius: 6px; }
+.product-editor__tools { position: absolute; bottom: 6px; inset-inline: 6px; display: flex; justify-content: space-between; }
+.product-editor__tools button { background: rgba(255, 255, 255, 0.92); border: 0; border-radius: 6px; width: 30px; height: 28px; cursor: pointer; }
+.product-editor__tools button:disabled { opacity: 0.35; }
+.product-editor__add label { height: 100%; align-items: center; justify-content: center; cursor: pointer; color: var(--terracotta); border: 1.5px dashed var(--terracotta); border-radius: 10px; }
+.product-editor__nutrition { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.product-editor__nutrition img { width: 120px; border-radius: 8px; border: 1px solid var(--sand); }
+.product-editor__checks { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.product-editor__checks label, .product-editor__check { flex-direction: row !important; align-items: center; gap: 6px; margin-top: 12px; }
+.product-editor__actions { display: flex; gap: 10px; margin-top: 18px; }
+.stock-item { flex-wrap: wrap; }
+.stock-item:has(.stock-item__editor) { grid-column: 1 / -1; }

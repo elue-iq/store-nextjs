@@ -23,6 +23,7 @@ import { CustomerProvider } from "@/components/CustomerProvider";
 import { CareAsk } from "@/components/CareAsk";
 import { AppGiftProvider } from "@/components/AppGiftProvider";
 import { site, siteUrl } from "@/lib/site";
+import { loadCatalog } from "@/lib/catalog-server";
 
 const description =
   "ترافل شوكولاتة قليل السعرات ومحسوبها، بلا سكر مضاف. أربع نكهات، وسعرات كل قطعة مدوّنة على العلبة. التوصيل لكل محافظات العراق.";
@@ -56,7 +57,8 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const catalogRows = await loadCatalog();
   return (
     <html lang="ar" dir="rtl">
       <body>
@@ -71,7 +73,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <AuthProvider>
             <CustomerProvider>
             <AppGiftProvider>
-            <StockProvider>
+            <StockProvider initialRows={catalogRows}>
               <CartProvider>
                 <NativeAppBridge />
                 <Header />

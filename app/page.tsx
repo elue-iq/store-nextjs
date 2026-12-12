@@ -7,6 +7,10 @@ import { JarLabel } from "@/components/JarLabel";
 import { AddToCartButton } from "@/components/AddToCart";
 import { CareNote } from "@/components/CareNote";
 import { DeliverySteps } from "@/components/DeliverySteps";
+import { loadCatalog } from "@/lib/catalog-server";
+
+// The product list can change on /admin: rebuilt at most every 30 s.
+export const revalidate = 30;
 
 const ingredients = [
   {
@@ -34,7 +38,8 @@ const organizationJsonLd = () => ({
   areaServed: { "@type": "City", name: "Baghdad" },
 });
 
-export default function Home() {
+export default async function Home() {
+  await loadCatalog();
   return (
     <>
       <script

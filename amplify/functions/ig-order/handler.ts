@@ -78,7 +78,7 @@ async function shopCatalog(): Promise<Catalog> {
     catalogCache = { at: Date.now(), catalog: catalogFrom(Array.isArray(rows) ? rows : []) };
   } catch (err) {
     console.error("ig-order: product settings failed", err);
-    return catalogFrom([]);
+    return catalogFrom(null);
   }
   return catalogCache.catalog;
 }

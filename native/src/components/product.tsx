@@ -10,6 +10,7 @@ import { formatIQD } from "@shared/site";
 import { useCartActions } from "@/lib/cart";
 import { colors, fonts, radius, siteImage, space } from "@/theme";
 import { Button, Logo, T, tap } from "./ui";
+import { useCatalog } from "@/lib/catalog";
 
 export const ProductVisual = memo(function ProductVisual({ product, height = 180 }: { product: Product; height?: number }) {
   if (product.image) {
@@ -59,10 +60,12 @@ export function Kcal({ product, big }: { product: Product; big?: boolean }) {
 }
 
 export function Price({ product, big }: { product: Product; big?: boolean }) {
+  const catalog = useCatalog();
   if (product.comingSoon) return <T v="label">قريباً</T>;
+  if (catalog.soldOut(product.slug)) return <T v="label">نفدت الكمية</T>;
   return (
     <T v={big ? "title" : "label"} style={{ color: colors.cocoa }}>
-      {formatIQD(product.price)}
+      {formatIQD(catalog.price(product))}
       {product.line === "chocolate" ? " للعبوة" : " للعلبة"}
     </T>
   );
@@ -73,7 +76,8 @@ export const AddToCart = memo(function AddToCart({ product, qty = 1, onAdded }: 
   const [added, setAdded] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => void (timer.current && clearTimeout(timer.current)), []);
-  if (product.comingSoon) return null;
+  const catalog = useCatalog();
+  if (!catalog.available(product.slug)) return null;
   return (
     <Button
       title={added ? "✓ انضافت للسلة" : "أضف إلى السلة"}

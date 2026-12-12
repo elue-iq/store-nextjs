@@ -18,6 +18,8 @@ const nextConfig: NextConfig = {
   // Which copy this is, from the Amplify branch: "amplify" = the live site.
   env: { NEXT_PUBLIC_STAGE: process.env.AWS_BRANCH ?? "local" },
   poweredByHeader: false,
+  // Product photos uploaded on /admin come from the photos CDN (amplify/backend.ts).
+  images: { remotePatterns: [{ protocol: "https", hostname: "*.cloudfront.net" }] },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

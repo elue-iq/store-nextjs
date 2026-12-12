@@ -10,11 +10,13 @@ import { deliverySteps } from "@shared/site";
 import { GiftBanner } from "@/components/GiftBanner";
 import { ProductCard } from "@/components/product";
 import { Button, Card, Logo, T } from "@/components/ui";
+import { useCatalog } from "@/lib/catalog";
 import { colors, fonts, siteImage, space } from "@/theme";
 
 export default function Home() {
   const insets = useSafeAreaInsets();
-  const onSale = (list: typeof truffles) => list.filter((p) => !p.comingSoon);
+  const catalog = useCatalog();
+  const onSale = (list: typeof truffles) => list.filter((p) => !p.comingSoon && catalog.listed(p.slug));
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.cream }}>

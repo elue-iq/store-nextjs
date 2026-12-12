@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { products } from "@/lib/products";
+import { baseProduct, getProduct, isBaseProduct, products, type Product } from "@/lib/products";
+import { ProductEditor, rowFor, type EditorSave } from "./AdminProductEditor";
 import { dataClient } from "@/lib/data";
 import { useToast } from "./Toast";
 import { useStock } from "./StockProvider";
@@ -14,6 +15,7 @@ import { loadWholesalePrice, saveWholesalePrice } from "@/lib/wholesale-admin";
 // hidden (kept in the system), and a discount in dinars off each jar (shown to customers).
 // The shop reads this straight away; placeOrder checks and prices every order with it.
 type Setting = { available: boolean; hidden: boolean; discount: number };
+type Row = { slug: string; sort?: number | null; images?: (string | null)[] | null };
 
 export function AdminStock() {
   const toast = useToast();
@@ -21,17 +23,68 @@ export function AdminStock() {
   const [settings, setSettings] = useState<Record<string, Setting> | null>(null);
   const [saving, setSaving] = useState<string | null>(null);
   const [discountText, setDiscountText] = useState<Record<string, string>>({});
+  const [rows, setRows] = useState<Record<string, Row>>({});
+  const [editing, setEditing] = useState<string | null>(null); // a slug, or "new"
 
-  useEffect(() => {
-    dataClient.models.ProductSetting.list({ limit: 100 })
-      .then(({ data }) => {
+  function load() {
+    return dataClient.models.ProductSetting.list({ limit: 200 })
+      .then(({ data, errors }) => {
+        if (errors?.length) throw new Error(errors[0].message);
         const map: Record<string, Setting> = {};
         for (const p of products) map[p.slug] = { available: true, hidden: false, discount: 0 };
         for (const s of data ?? []) map[s.slug] = { available: s.available, hidden: Boolean(s.hidden), discount: s.discount ?? 0 };
         setSettings(map);
+        setRows(Object.fromEntries((data ?? []).map((r) => [r.slug, r])));
       })
-      .catch(() => toast({ id: "stock", tone: "attention", message: "تعذّر تحميل حالة المنتجات. حدّث الصفحة." }));
-  }, [toast]);
+      .catch(() => toast({ id: "stock", tone: "attention", message: "تعذّر تحميل المنتجات. حدّث الصفحة." }));
+  }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => void load(), [toast]);
+
+  // Saves the editor. A new product is created (never over an existing one: the slug is new and
+  // the database refuses a second row with the same slug) and starts hidden.
+  async function saveProduct(e: EditorSave, isNew: boolean): Promise<boolean> {
+    const fields = {
+      nameAr: e.nameAr,
+      nameEn: e.nameEn,
+      price: e.price,
+      line: e.line,
+      images: e.images,
+      description: e.description,
+      nutritionImage: e.nutritionImage,
+      ingredients: e.ingredients,
+      allergens: e.allergens,
+      comingSoon: e.comingSoon,
+      sort: e.sort,
+    };
+    let res;
+    if (isNew) {
+      res = await dataClient.models.ProductSetting.create({ slug: e.slug, available: true, hidden: true, discount: 0, custom: true, ...fields });
+    } else {
+      res = await dataClient.models.ProductSetting.update({ slug: e.slug, ...fields });
+      if (!res.data) res = await dataClient.models.ProductSetting.create({ slug: e.slug, ...(settings?.[e.slug] ?? { available: true, hidden: false, discount: 0 }), ...fields });
+    }
+    if (!res.data || res.errors?.length) {
+      console.error("product save failed", res.errors);
+      return false;
+    }
+    await load();
+    await stock.refresh();
+    setEditing(null);
+    toast({ id: "stock", message: isNew ? `${e.nameAr}: انضاف، وهو مخفي. اضغط «ظاهر» لما يكون جاهز.` : `${e.nameAr ?? getProduct(e.slug)?.nameAr}: انحفظ` });
+    return true;
+  }
+
+  const editorFor = (p: Product | null) => (
+    <ProductEditor
+      product={p}
+      base={p && isBaseProduct(p.slug) ? baseProduct(p.slug) : null}
+      initial={rowFor(p, p ? rows[p.slug] : undefined)}
+      takenSlugs={[...products.map((x) => x.slug), ...Object.keys(rows)]}
+      onSave={saveProduct}
+      onCancel={() => setEditing(null)}
+    />
+  );
 
   async function save(slug: string, nameAr: string, change: Partial<Setting>, done: string) {
     if (!settings) return;
@@ -53,6 +106,13 @@ export function AdminStock() {
   return (
     <section className="admin-section admin-section--screen">
       <WholesalePrice />
+      <div className="products-head">
+        <h2>المنتجات</h2>
+        <button type="button" className="btn btn--small" onClick={() => setEditing("new")} disabled={editing === "new"}>
+          + منتج جديد
+        </button>
+      </div>
+      {editing === "new" && editorFor(null)}
       <p className="hint">
         لكل نكهة: «متوفر» أو «نفدت الكمية»، «ظاهر» أو «مخفي» (يختفي من المتجر ويبقى بالنظام وبالطلبات القديمة، والفريق يگدر يبيعه)،
         وخصم بالدينار على العلبة يشوفه الزبون. يظهر التغيير بالمتجر فوراً.
@@ -68,8 +128,16 @@ export function AdminStock() {
             const busy = saving === p.slug;
             return (
               <li key={p.slug} className={`stock-item${st.hidden ? " is-hidden" : ""}`}>
+                {p.image ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img className="stock-item__thumb" src={p.image} alt="" />
+                ) : (
+                  <span className="stock-item__thumb" />
+                )}
                 <span className="stock-item__name">
                   {p.nameAr}
+                  {p.custom && <span className="stock-item__tag">جديد</span>}
+                  {p.comingSoon && <span className="stock-item__tag">قريباً</span>}
                   {st.hidden && <span className="stock-item__tag">مخفي</span>}
                   <small dir="ltr">{p.nameEn}</small>
                 </span>
@@ -121,6 +189,10 @@ export function AdminStock() {
                     )}
                   </small>
                 </form>
+                <button type="button" className="btn btn--quiet btn--small stock-item__edit" onClick={() => setEditing(editing === p.slug ? null : p.slug)}>
+                  {editing === p.slug ? "إغلاق" : "تعديل"}
+                </button>
+                {editing === p.slug && <div className="stock-item__editor">{editorFor(p)}</div>}
               </li>
             );
           })}

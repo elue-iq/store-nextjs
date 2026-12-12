@@ -5,10 +5,12 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { chocolates, hasKcal, kcalText, kcalUnitAr, nutNote, truffles, type Product } from "@shared/products";
 import { AddToCart, Price, ProductVisual } from "@/components/product";
 import { Card, T, tap } from "@/components/ui";
+import { useCatalog } from "@/lib/catalog";
 import { colors, fonts, space } from "@/theme";
 
 export default function Flavors() {
-  const onSale = (list: Product[]) => list.filter((p) => !p.comingSoon);
+  const catalog = useCatalog();
+  const onSale = (list: Product[]) => list.filter((p) => !p.comingSoon && catalog.listed(p.slug));
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content} contentInsetAdjustmentBehavior="automatic">
       <T v="h2">ترافل</T>

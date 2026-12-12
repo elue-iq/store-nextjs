@@ -1,0 +1,52 @@
+// The team's product settings (/admin «المنتجات», the same as the website): names, prices,
+// photos, descriptions, new products, sold out, hidden and discounts. Read with the public API
+// key on open and when the app comes back; the shared list (@shared/products) is updated in
+// place and screens re-render through useCatalog(). If it can't be read, the list stays as it
+// was (the server still checks and prices every order).
+
+import { useEffect, useState } from "react";
+import { AppState } from "react-native";
+import { catalogFrom, type Catalog, type ProductSettingRow } from "@shared/product-settings";
+import { gql } from "./api";
+
+const FIELDS =
+  "slug available hidden discount nameAr nameEn price line images description nutritionImage ingredients allergens comingSoon custom sort createdAt";
+
+let catalog: Catalog = catalogFrom(null);
+let version = 0;
+const listeners = new Set<() => void>();
+
+export async function loadCatalog(): Promise<void> {
+  try {
+    const d = await gql<{ listProductSettings: { items: ProductSettingRow[] } }>(
+      `query { listProductSettings(limit: 200) { items { ${FIELDS} } } }`,
+      {},
+      "key",
+    );
+    const rows = d.listProductSettings?.items;
+    if (!Array.isArray(rows)) return;
+    catalog = catalogFrom(rows);
+    version++;
+    listeners.forEach((f) => f());
+  } catch {}
+}
+
+let watching = false;
+function watch() {
+  if (watching) return;
+  watching = true;
+  void loadCatalog();
+  AppState.addEventListener("change", (s) => s === "active" && void loadCatalog());
+}
+
+// The catalog; the calling screen re-renders when it changes.
+export function useCatalog(): Catalog {
+  const [, setV] = useState(version);
+  useEffect(() => {
+    watch();
+    const f = () => setV(version);
+    listeners.add(f);
+    return () => void listeners.delete(f);
+  }, []);
+  return catalog;
+}

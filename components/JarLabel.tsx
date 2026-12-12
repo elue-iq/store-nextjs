@@ -24,7 +24,7 @@ export function JarLabel({
           <strong>{kcalText(product)} kcal</strong> <span>{kcalUnitEn(product)}</span>
         </span>
       )}
-      <span className="jar-label__sugar">No added sugar</span>
+      {!product.custom && <span className="jar-label__sugar">No added sugar</span>}
     </div>
   );
 

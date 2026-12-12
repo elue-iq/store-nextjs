@@ -1,8 +1,13 @@
 import type { MetadataRoute } from "next";
 import { products } from "@/lib/products";
 import { siteUrl } from "@/lib/site";
+import { loadCatalog } from "@/lib/catalog-server";
 
-export default function sitemap(): MetadataRoute.Sitemap {
+// The product list can change on /admin: rebuilt at most every 30 s.
+export const revalidate = 30;
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  await loadCatalog();
   const base = siteUrl();
   return [
     { url: `${base}/`, changeFrequency: "weekly", priority: 1 },
@@ -16,7 +21,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
       url: `${base}/products/${p.slug}`,
       changeFrequency: "weekly" as const,
       priority: 0.8,
-      images: p.image ? [`${base}${p.image}`] : undefined,
+      images: p.image ? [p.image.startsWith("http") ? p.image : `${base}${p.image}`] : undefined,
     })),
   ];
 }
