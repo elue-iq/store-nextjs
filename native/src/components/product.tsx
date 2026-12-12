@@ -107,7 +107,7 @@ export function QtyStepper({ value, onChange, min = 1 }: { value: number; onChan
         }}
         style={styles.stepBtn}
       >
-        <Text style={styles.stepText}>+</Text>
+        <Sign plus color={colors.cocoa} size={14} />
       </Pressable>
       <Text style={styles.stepValue}>{value}</Text>
       <Pressable
@@ -120,7 +120,7 @@ export function QtyStepper({ value, onChange, min = 1 }: { value: number; onChan
         }}
         style={styles.stepBtn}
       >
-        <Text style={styles.stepText}>−</Text>
+        <Sign color={colors.cocoa} size={14} />
       </Pressable>
     </View>
   );
@@ -152,6 +152,16 @@ export const ProductCard = memo(function ProductCard({ product, href }: { produc
     </View>
   );
 });
+
+// A plus or minus drawn as bars, so it is exactly centred (text glyphs sit off-centre).
+function Sign({ plus, color, size = 12 }: { plus?: boolean; color: string; size?: number }) {
+  return (
+    <View style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}>
+      <View style={{ position: "absolute", width: size, height: 2, borderRadius: 1, backgroundColor: color }} />
+      {plus ? <View style={{ position: "absolute", width: 2, height: size, borderRadius: 1, backgroundColor: color }} /> : null}
+    </View>
+  );
+}
 
 // The shop's product tile: photo with a «+» on it (it turns into − 1 + once in the cart), the
 // name, calories and price. Tapping the photo or name opens the product.
@@ -187,16 +197,16 @@ export function ProductTile({ product, href }: { product: Product; href: string 
           {qty ? (
             <View style={styles.mini}>
               <Pressable accessibilityLabel="زيادة" hitSlop={6} onPress={() => (tap(), cart.setQty(product.slug, qty + 1))} style={styles.miniBtn}>
-                <Text style={styles.miniText}>+</Text>
+                <Sign plus color={colors.cream} size={11} />
               </Pressable>
               <Text style={styles.miniQty}>{qty}</Text>
               <Pressable accessibilityLabel="نقصان" hitSlop={6} onPress={() => (tap(), cart.setQty(product.slug, qty - 1))} style={styles.miniBtn}>
-                <Text style={styles.miniText}>−</Text>
+                <Sign color={colors.cream} size={11} />
               </Pressable>
             </View>
           ) : (
             <Pressable accessibilityRole="button" accessibilityLabel={`أضف ${product.nameAr} إلى السلة`} hitSlop={6} onPress={() => (tap(), cart.add(product.slug, 1))} style={({ pressed }) => [styles.plus, pressed && { transform: [{ scale: 0.92 }] }]}>
-              <Text style={styles.plusText}>+</Text>
+              <Sign plus color={colors.cocoa} size={14} />
             </Pressable>
           )}
         </View>
@@ -214,7 +224,7 @@ const styles = StyleSheet.create({
   mini: { flexDirection: "row", alignItems: "center", height: 36, borderRadius: 18, backgroundColor: colors.cocoa, paddingHorizontal: 4 },
   miniBtn: { width: 30, height: 30, alignItems: "center", justifyContent: "center" },
   miniText: { fontSize: 20, lineHeight: 24, color: colors.cream, fontFamily: fonts.arSemi },
-  miniQty: { minWidth: 18, textAlign: "center", fontSize: 15, color: colors.cream, fontFamily: fonts.arSemi },
+  miniQty: { minWidth: 18, textAlign: "center", fontSize: 15, lineHeight: 20, color: colors.cream, fontFamily: fonts.arSemi, includeFontPadding: false },
   tile: { width: "100%", borderRadius: radius.label, alignItems: "center", justifyContent: "center", gap: space.sm, padding: space.lg },
   tileName: { fontFamily: fonts.arSemi, fontSize: 15, lineHeight: 22, color: colors.cream, textAlign: "center" },
   tileKcal: { fontFamily: fonts.display, fontSize: 14, color: colors.cream, writingDirection: "ltr" },

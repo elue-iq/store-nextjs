@@ -12,7 +12,8 @@ export function TabStack({ title, homeHeader = true, sheets = false }: { title?:
         headerShadowVisible: false,
         headerTintColor: colors.terracotta,
         headerTitleStyle: { fontFamily: fonts.arSemi, color: colors.ink },
-        headerBackTitle: "رجوع",
+        // Back is just the arrow (no «رجوع» text).
+        headerBackButtonDisplayMode: "minimal",
         contentStyle: { backgroundColor: colors.cream },
       }}
     >
