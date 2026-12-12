@@ -216,3 +216,10 @@ const photosCdn = new Distribution(Stack.of(photosBucket), "PhotosCdn", {
   },
 });
 backend.addOutput({ custom: { photosUrl: `https://${photosCdn.distributionDomainName}` } });
+
+// Data safety: every data table keeps 35 days of point-in-time backups (any second can be
+// restored) and can't be deleted by accident (a deploy or a console click is refused).
+for (const table of Object.values(backend.data.resources.cfnResources.amplifyDynamoDbTables)) {
+  table.pointInTimeRecoveryEnabled = true;
+  table.deletionProtectionEnabled = true;
+}
