@@ -7,6 +7,7 @@
 
 // @ts-ignore: Node module, read by Expo when it builds (no Node types in the app).
 import { execSync } from "node:child_process";
+// @ts-ignore: Node module.
 import { existsSync } from "node:fs";
 import { withAndroidManifest, withStringsXml, type ConfigPlugin } from "expo/config-plugins";
 import type { ConfigContext, ExpoConfig } from "expo/config";
