@@ -2,17 +2,38 @@
 // «إتمام الطلب» opens the checkout (sign-in, delivery details, the order).
 
 import { GiftBanner } from "@/components/GiftBanner";
+import { useEffect, useState } from "react";
 import { router } from "expo-router";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { getProduct } from "@shared/products";
 import { deliveryNote, formatIQD, freeDeliveryFor, freeDeliveryHint } from "@shared/site";
 import { ProductVisual, QtyStepper } from "@/components/product";
 import { Button, Card, Divider, T } from "@/components/ui";
+import { useAuth } from "@/lib/auth";
 import { useCart } from "@/lib/cart";
+import { getQuote, onAppGift } from "@/lib/orders";
 import { colors, space } from "@/theme";
 
 export default function CartScreen() {
   const cart = useCart();
+  const auth = useAuth();
+  const signedIn = auth.status === "signedIn";
+  const [serverFree, setServerFree] = useState<boolean | null>(null);
+  const [tick, setTick] = useState(0);
+  useEffect(() => onAppGift(() => setTick((n) => n + 1)), []);
+  // The server's answer (the app gift, the 45,000 rule), the same one checkout uses.
+  const key = JSON.stringify([cart.lines.map((l) => [l.slug, l.qty]), signedIn, tick]);
+  useEffect(() => {
+    if (!cart.lines.length || auth.status === "loading") return;
+    let live = true;
+    getQuote(cart.lines.map((l) => ({ slug: l.slug, qty: l.qty })), signedIn)
+      .then((q) => live && setServerFree(q ? q.freeDelivery : null))
+      .catch(() => live && setServerFree(null));
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, auth.status]);
 
   if (cart.ready && !cart.lines.length) {
     return (
@@ -26,8 +47,8 @@ export default function CartScreen() {
     );
   }
 
-  const free = freeDeliveryFor(cart.total);
-  const hint = freeDeliveryHint(cart.total);
+  const free = serverFree ?? freeDeliveryFor(cart.total);
+  const hint = free ? "" : freeDeliveryHint(cart.total);
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content} contentInsetAdjustmentBehavior="automatic">
