@@ -8,7 +8,7 @@ import * as SplashScreen from "expo-splash-screen";
 import { router } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
-import { View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import { NotifyAsk } from "@/components/NotifyAsk";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { CartProvider, useCart } from "@/lib/cart";
@@ -100,5 +100,20 @@ function Tabs() {
         <NativeTabs.Trigger.Icon sf={{ default: "person", selected: "person.fill" }} md="person" />
       </NativeTabs.Trigger>
     </NativeTabs>
+  );
+}
+
+// If a screen fails to draw, show what happened (instead of a blank screen) and a way to retry.
+export function ErrorBoundary({ error, retry }: { error: Error; retry: () => Promise<void> }) {
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.cream, alignItems: "center", justifyContent: "center", padding: 24, gap: 12 }}>
+      <Text style={{ fontFamily: fonts.arBold, fontSize: 20, color: colors.ink }}>صار خطأ</Text>
+      <Text selectable style={{ fontSize: 12, color: colors.muted, textAlign: "center" }}>
+        {String(error?.message ?? error).slice(0, 400)}
+      </Text>
+      <Pressable onPress={() => void retry()} style={{ backgroundColor: colors.terracotta, borderRadius: 999, paddingHorizontal: 24, paddingVertical: 12 }}>
+        <Text style={{ color: colors.cream, fontFamily: fonts.arSemi }}>حاول مرة ثانية</Text>
+      </Pressable>
+    </View>
   );
 }

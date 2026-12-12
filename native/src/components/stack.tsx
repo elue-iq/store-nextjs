@@ -4,7 +4,7 @@
 import { Stack } from "expo-router";
 import { colors, fonts } from "@/theme";
 
-export function TabStack({ title, homeHeader = true }: { title?: string; homeHeader?: boolean }) {
+export function TabStack({ title, homeHeader = true, sheets = false }: { title?: string; homeHeader?: boolean; sheets?: boolean }) {
   return (
     <Stack
       screenOptions={{
@@ -17,10 +17,12 @@ export function TabStack({ title, homeHeader = true }: { title?: string; homeHea
       }}
     >
       <Stack.Screen name="index" options={{ title, headerShown: homeHeader, headerLargeTitle: false, headerTitleAlign: "center" }} />
-      <Stack.Screen
-        name="info/[id]"
-        options={{ presentation: "formSheet", sheetAllowedDetents: [0.5, 1], sheetGrabberVisible: true, sheetCornerRadius: 20, headerShown: false, contentStyle: { backgroundColor: colors.paper } }}
-      />
+      {sheets ? (
+        <Stack.Screen
+          name="info/[id]"
+          options={{ presentation: "formSheet", sheetAllowedDetents: [0.5, 1], sheetGrabberVisible: true, sheetCornerRadius: 20, headerShown: false, contentStyle: { backgroundColor: colors.paper } }}
+        />
+      ) : null}
     </Stack>
   );
 }
