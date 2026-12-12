@@ -43,10 +43,12 @@ grep -m1 PRODUCT_BUNDLE_IDENTIFIER ios/*.xcodeproj/project.pbxproj
 xed ios
 ```
 - The `grep` line must print **`com.elueiq.app.beta`**. If it prints `com.elueiq.app`, stop.
+- Xcode's title bar must say **ELUEBeta.xcworkspace**. If it says `.xcodeproj`, the archive fails with
+  "EXConstants.modulemap not found": quit Xcode and run `open ios/ELUEBeta.xcworkspace`.
 - Xcode's title bar must say **ELUEBeta** (not "App"). If it says "App", you opened the old
   `mobile` folder: close it and run `xed ios` from `~/DEV/store-nextjs/native`.
 - In Xcode, check that the target's **General** tab shows **ÉLUE Beta** and **com.elueiq.app.beta**.
-- Then: device = **Any iOS Device** → **Product → Archive** → **Distribute App** → **TestFlight**.
+- Then: **Product → Clean Build Folder** (⇧⌘K) → device = **Any iOS Device** → **Product → Archive** → **Distribute App** → **TestFlight**.
 - In TestFlight it appears under **ÉLUE Beta**. Open it and look for «نسخة تجريبية · TEST» under the logo.
 
 ## 2. Beta on Android (emulator or your phone)
