@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { useAuth } from "./AuthProvider";
 import { appGiftOn, chromeIntent, inAppBrowser, isAndroid, isIos, isStandalone } from "@/lib/app-push";
 import { site } from "@/lib/site";
@@ -39,7 +39,8 @@ export function AppOfferBanner() {
 
   // Shown without waiting for the sign-in check (slow in Instagram's browser); hidden for the
   // team once it is known. ?offer=1 shows it again (for testing).
-  useEffect(() => {
+  // Before the first paint after the page loads (no delay), so it appears right away.
+  useLayoutEffect(() => {
     const q = new URLSearchParams(window.location.search);
     const forced = q.get("offer") === "1";
     const inApp = inAppBrowser();
@@ -74,11 +75,8 @@ export function AppOfferBanner() {
       });
     }
     if (reason !== "show" && reason !== "forced") return;
-    const t = setTimeout(() => {
-      setSheet(true);
-      track("offer_shown", { data: inApp ?? undefined });
-    }, 300);
-    return () => clearTimeout(t);
+    setSheet(true);
+    track("offer_shown", { data: inApp ?? undefined });
   }, [quiet]);
 
   useEffect(() => {
