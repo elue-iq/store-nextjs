@@ -36,6 +36,10 @@ export const site = {
   // The app gift: free delivery for whoever installs the app and turns on its notifications.
   // Valid `days` from that moment, once per customer, only when ordering from the app.
   appGift: { enabled: true, code: "ELUEAPP", title: "توصيل مجاني", days: 2 },
+  // The ÉLUE iPhone app on the App Store: iPhones are sent here to install (Android installs the
+  // website as an app from /app).
+  appStoreId: "6845467583",
+  appStoreUrl: "https://apps.apple.com/iq/app/id6845467583",
   // Printed on every courier label (note), sent to Telegram, and shown to the customer.
   courierNote: "يرجى التأكد من الطلب عند الاستلام",
   // A customer must review their latest delivered order before ordering again

@@ -63,7 +63,11 @@ export function InstallGuide() {
     track("install_page", { data: inAppBrowser() ?? (isStandalone() ? "installed" : isIos() ? "ios" : isAndroid() ? "android" : "desktop") });
     const own = IG_SHOTS[igLang()];
     if (own?.length) setShots(own);
-    setWhere(isStandalone() ? "installed" : inAppBrowser() ? "inapp" : isIos() ? "ios" : isAndroid() ? "android" : "desktop");
+    const w: Where = isStandalone() ? "installed" : isIos() ? "ios" : inAppBrowser() ? "inapp" : isAndroid() ? "android" : "desktop";
+    setWhere(w);
+    // iPhone: the real app is on the App Store, so /app goes straight there (the button below
+    // stays in case the App Store doesn't open, e.g. some in-app browsers).
+    if (w === "ios") window.location.href = site.appStoreUrl;
     const onPrompt = (e: Event) => {
       e.preventDefault();
       setPrompt(e as InstallPrompt);
@@ -134,15 +138,9 @@ export function InstallGuide() {
         )
       ) : where === "ios" ? (
         <section className="app-install__card">
-          <ol className="app-install__steps app-install__steps--big">
-            <li>
-              زر المشاركة <IconShare />
-            </li>
-            <li>
-              <b>«إضافة إلى الشاشة الرئيسية»</b> <IconPlus />
-            </li>
-            <li>افتحوا ÉLUE من الشاشة</li>
-          </ol>
+          <a className="btn btn--full" href={site.appStoreUrl} onClick={() => track("offer_click", { data: "appstore" })}>
+            نزّلوه من App Store
+          </a>
         </section>
       ) : where === "android" ? (
         <section className="app-install__card">
