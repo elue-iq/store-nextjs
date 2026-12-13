@@ -48,6 +48,8 @@ export const metadata: Metadata = {
   },
   twitter: { card: "summary_large_image", images: ["/hero/og.jpg"] },
   ...(site.metaDomainVerification ? { other: { "facebook-domain-verification": site.metaDomainVerification } } : {}),
+  // Safari on iPhone shows its own «Open / Get» banner for the ÉLUE app at the top.
+  itunes: { appId: site.appStoreId },
 };
 
 export const viewport: Viewport = {

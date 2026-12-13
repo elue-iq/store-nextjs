@@ -8,7 +8,7 @@ import { site } from "@/lib/site";
 import { flushNow, track } from "@/lib/track";
 
 // On the website (not the installed app), on a phone: a popup with the free-delivery offer from
-// the app and one button to the install steps (/app). Once a week in Safari/Chrome; inside
+// the app and one button: iPhone → the App Store, Android → the install steps (/app). Once a week in Safari/Chrome; inside
 // Instagram/Facebook/TikTok's own browser on every visit (nothing can be installed there, so
 // each visit is a new chance). Never in the installed app, for the team, at checkout, or on /app.
 // ?offer=1 shows it again; ?debug=app shows what the page sees (for testing).
@@ -121,9 +121,10 @@ export function AppOfferBanner() {
                   setSheet(false);
                   track("offer_click", { data: inAppBrowser() ?? undefined });
                   flushNow();
-                  // Android inside Instagram/Facebook: straight to Chrome. Elsewhere: the steps
-                  // (inside Instagram on iPhone, the page points at Instagram's ••• menu).
-                  if (inAppBrowser() && isAndroid()) window.location.href = chromeIntent(window.location.host);
+                  // iPhone (Safari or inside Instagram): straight to the App Store. Android inside
+                  // Instagram/Facebook: straight to Chrome. Elsewhere: the install steps.
+                  if (isIos()) window.location.href = site.appStoreUrl;
+                  else if (inAppBrowser() && isAndroid()) window.location.href = chromeIntent(window.location.host);
                   else router.push("/app");
                 }}
               >
