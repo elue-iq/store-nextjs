@@ -1,7 +1,6 @@
 // The short brand cards on Home (tap → a sheet with the full text). Same words as the website.
 
-import { deliverySteps } from "@shared/site";
-import { sharedPoints } from "@shared/products";
+import { brandPoints, deliverySteps } from "@shared/site";
 
 export type Info = { id: string; title: string; teaser: string; body: string[] };
 
@@ -13,7 +12,7 @@ export const INFO: Info[] = [
     body: [
       "بدأت قصة الترافل بفرنسا قبل أكثر من 100 سنة، وانتشرت بسبب قوامها اللي يذوب بالفم.",
       "وبـ ÉLUE عدنا تعريف هاي اللذّة على طريقتنا، فجمعنا الطعم الغني والقوام الكريمي مع السعرات المحسوبة.",
-      ...sharedPoints.map((p) => `• ${p}`),
+      ...brandPoints.map((p) => `• ${p}`),
     ],
   },
   {

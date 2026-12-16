@@ -92,6 +92,15 @@ export const site = {
 };
 
 // "How your order gets to you", shown on the home page and in the cart.
+// What the truffles are about (the brand's own words, on the home page and the app's «ليش ÉLUE؟»).
+// Per-product points are set on /admin «المنتجات».
+export const brandPoints = [
+  "بلا سكر مضاف، وبلا دهون أو زبدة مضافة",
+  "خضار بنسبة لا تقل عن 60%، وغنية بالألياف",
+  "بلا مواد حافظة",
+  "قليلة ومحسوبة السعرات",
+];
+
 export const deliverySteps = [
   { title: "اطلبوا", text: "اختاروا نكهاتكم وأكملوا الطلب، وسجّلوا الدخول برقم الواتساب لمتابعته." },
   { title: "نجهّزه بحب", text: "نستلم طلبكم، ونجهّزه ونغلّفه بعناية داخل بوكس الفلين." },

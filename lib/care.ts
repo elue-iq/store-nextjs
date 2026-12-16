@@ -1,12 +1,12 @@
 // Care profile: what a customer told us about allergies and diabetes, so the shop warns them
 // about any product that doesn't suit them, and the team sees it on every order.
 //
-// The facts about each product come from its approved nutrition label («Contains»), set in
-// lib/products.ts (`allergens`). Nothing here claims a product is suitable for anyone:
+// What each product contains is set on /admin «المنتجات» («يحتوي على», from its approved
+// nutrition label). Nothing here claims a product is suitable for anyone:
 // we only warn. Health answers are optional, the customer can change or clear them at any
 // time, only they and the team can see them, and they are never sent to Meta or any ad tool.
 
-import { getProduct, mixParts, type Product } from "./products";
+import { getProduct, type Product } from "./products";
 
 export type Allergen = "treenuts" | "peanuts" | "milk" | "soy" | "coconut" | "gluten";
 export type CareKey = Allergen | "diabetes";
@@ -48,11 +48,22 @@ export function cleanCare(raw: { allergies?: (string | null)[] | null; diabetes?
 
 export const hasCare = (c: Care | null | undefined) => Boolean(c && (c.allergies.length || c.diabetes));
 
-// Everything a product holds (a mixed jar: all the flavors inside it).
-export function productAllergens(p: Product): Allergen[] {
-  const parts = mixParts(p);
-  const list = parts.length ? parts.flatMap((x) => x.allergens) : p.allergens;
-  return [...new Set(list)];
+// «يحتوي على» as words: «حليب، صويا» ("" when nothing is set).
+export const containsText = (p: Product) => p.allergens.map((a) => ALLERGEN_WORD[a]).join("، ");
+
+// The allergy note under a list of products: what all of them contain, then what only some do.
+// «تحتوي جميع النكهات على الصويا. جزر: حليب، مكسرات.»
+export function allergyNote(list: Product[]): string {
+  const withSome = list.filter((p) => p.allergens.length);
+  if (!withSome.length) return "";
+  const all = CARE_KEYS.filter((k): k is Allergen => k !== "diabetes" && list.every((p) => p.allergens.includes(k as Allergen)));
+  const parts: string[] = [];
+  if (all.length && list.length > 1) parts.push(`تحتوي جميع النكهات على ${all.map((a) => ALLERGEN_WORD[a]).join(" و")}.`);
+  for (const p of withSome) {
+    const own = p.allergens.filter((a) => list.length < 2 || !all.includes(a));
+    if (own.length) parts.push(`${p.nameAr}: ${own.map((a) => ALLERGEN_WORD[a]).join("، ")}.`);
+  }
+  return parts.join(" ");
 }
 
 export type CareWarning = { contains: Allergen[]; traces: Allergen[] };
@@ -68,7 +79,7 @@ function widen(allergies: Allergen[]): Allergen[] {
 
 export function careWarning(p: Product, care: Care | null | undefined): CareWarning {
   if (!care?.allergies.length) return { contains: [], traces: [] };
-  const holds = new Set(productAllergens(p));
+  const holds = new Set(p.allergens);
   const mine = widen(care.allergies);
   const contains = mine.filter((a) => holds.has(a));
   const traces = mine.filter((a) => !holds.has(a) && MAY_CONTAIN_TRACES.includes(a));
@@ -83,16 +94,6 @@ export function warningText(w: CareWarning): string | null {
   const traces = NUT_FAMILY.every((a) => w.traces.includes(a)) ? [...w.traces.filter((a) => !NUT_FAMILY.includes(a)), "treenuts" as Allergen] : w.traces;
   if (traces.length) return `قد تحتوي آثار ${join(traces.map((a) => ALLERGEN_WORD[a]))}`;
   return null;
-}
-
-// Carbohydrates and sugars of one average piece, from the label (for a customer with diabetes).
-// null for a mixed jar (each flavor differs) or a flavor without a label.
-export function carbsPerPiece(p: Product): { carbG: number; sugarsG: number } | null {
-  const n = p.nutrition;
-  if (!n || !n.servingG) return null;
-  const f = n.pieceG / n.servingG;
-  const r = (x: number) => Math.round(x * f * 10) / 10;
-  return { carbG: r(n.carbG), sugarsG: r(n.sugarsG) };
 }
 
 // One line for the team (order, Telegram, admin): «حليب، مكسرات · سكري».

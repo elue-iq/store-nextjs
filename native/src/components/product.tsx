@@ -5,7 +5,7 @@ import { Image } from "expo-image";
 import { Link } from "expo-router";
 import { memo, useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { hasKcal, kcalText, kcalUnitAr, lineOf, type Product } from "@shared/products";
+import { hasKcal, kcalShort, kcalText, kcalUnitAr, type Product } from "@shared/products";
 import { formatIQD } from "@shared/site";
 import { useCart, useCartActions } from "@/lib/cart";
 import { colors, fonts, radius, siteImage, space } from "@/theme";
@@ -26,7 +26,7 @@ export const ProductVisual = memo(function ProductVisual({ product, height = 180
       />
     );
   }
-  // No photo yet (the chocolate line): a tile in the product's own colour, like the website.
+  // No photo: a tile in the product's colour (set on /admin), like the website.
   if (typeof height === "number" && height <= 96) {
     // Small thumbnail (cart): just the mark in the product's colour.
     return (
@@ -41,7 +41,7 @@ export const ProductVisual = memo(function ProductVisual({ product, height = 180
       <Text style={styles.tileName}>{product.nameAr}</Text>
       {hasKcal(product) && (
         <Text style={styles.tileKcal}>
-          {kcalText(product)} kcal{lineOf(product) === "chocolate" ? " / 10 g" : ""}
+          {kcalText(product)} kcal{kcalShort(product)}
         </Text>
       )}
     </View>
@@ -140,7 +140,7 @@ export const ProductCard = memo(function ProductCard({ product, href }: { produc
             </T>
             {hasKcal(product) && (
               <Text style={styles.cardKcal}>
-                {kcalText(product)} kcal{lineOf(product) === "chocolate" ? " / 10 g" : ""}
+                {kcalText(product)} kcal{kcalShort(product)}
               </Text>
             )}
             <Price product={product} />
@@ -185,7 +185,7 @@ export function ProductTile({ product, href }: { product: Product; href: string 
               <Price product={product} short />
               {hasKcal(product) && (
                 <Text style={styles.cardKcal}>
-                  {kcalText(product)} kcal{lineOf(product) === "chocolate" ? "/10g" : ""}
+                  {kcalText(product)} kcal{kcalShort(product)}
                 </Text>
               )}
             </View>

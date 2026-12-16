@@ -8,10 +8,9 @@ import { useEffect, useRef, useState } from "react";
 // people can read; a tap goes to the full label further down the page.
 
 export type GalleryLabel = {
-  image: string; // /products/nutrition/<slug>.png
+  image: string; // the nutrition-facts photo set on /admin
   alt: string;
-  href: string; // where a tap goes: the full label on this page, or the flavor's own page
-  name?: string; // a mixed jar: which flavor this label is (shown on the button)
+  href: string; // where a tap goes: the full label further down the page
 };
 
 const HINT_KEY = "elue.galleryHint";
@@ -88,8 +87,7 @@ export function ProductGallery({ photo, photos = [], labels }: { photo: React.Re
                 sizes="(max-width: 900px) 100vw, 50vw"
                 className="gallery__label-img"
               />
-              {/* A mixed jar: the flavor's name, and a tap opens that flavor's page. */}
-              <span className="gallery__more">{l.name ? `${l.name} ←` : "القيم كاملة ↓"}</span>
+              <span className="gallery__more">القيم كاملة ↓</span>
             </a>
           </div>
         ))}
@@ -101,7 +99,7 @@ export function ProductGallery({ photo, photos = [], labels }: { photo: React.Re
             type="button"
             className={`gallery__dot${i === index ? " is-on" : ""}`}
             aria-label={
-              i === 0 ? "الصورة" : i <= photos.length ? `صورة ${i + 1}` : labels[i - 1 - photos.length].name ? `القيم الغذائية: ${labels[i - 1 - photos.length].name}` : "القيم الغذائية"
+              i === 0 ? "الصورة" : i <= photos.length ? `صورة ${i + 1}` : "القيم الغذائية"
             }
             aria-current={i === index}
             onClick={() => go(i)}

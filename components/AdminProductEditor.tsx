@@ -4,46 +4,64 @@ import { useState } from "react";
 import { uploadData } from "aws-amplify/storage";
 import outputs from "@/amplify_outputs.json";
 import { ALLERGEN_WORD, type Allergen } from "@/lib/care";
-import { isBaseProduct, newSlug, type Product } from "@/lib/products";
+import { ALLERGENS, cleanKcal, kcalShort, kcalUnitAr, newSlug, productFromRow, type CatalogRow, type KcalPer } from "@/lib/products";
 import { formatIQD } from "@/lib/site";
 
-// The product editor of /admin «المنتجات»: names, price, photos (several, the first is the main
-// one), description, nutrition-facts photo; for a new product also its line, ingredients and
-// allergens. The slug (the product's id) is shown and never changes. Nothing here deletes data:
-// a removed photo only leaves the product, and a product is hidden, never deleted.
+// The product editor of /admin «المنتجات». Everything the website and the app show about a product
+// is here and nowhere else: what is saved is exactly what customers see, within about 30 seconds,
+// without a new release. The slug (the product's id) is shown and never changes. Nothing here
+// deletes data: a removed photo only leaves the product, and a product is hidden, never deleted.
 
 export type EditorRow = {
   nameAr: string;
   nameEn: string;
   price: string;
   line: "truffle" | "chocolate";
+  sort: string;
   images: string[];
   description: string;
+  points: string; // one per line
+  kcal: string;
+  kcalPer: KcalPer;
+  carbs: string;
+  sugars: string;
+  size: string;
   nutritionImage: string;
   ingredients: string;
   allergens: Allergen[];
+  color: string;
   comingSoon: boolean;
-  sort: string;
 };
 
-// What gets saved (null = back to the value in lib/products.ts for a product from the code).
+// What gets saved: every field, as typed (empty = not set, so not shown).
 export type EditorSave = {
   slug: string;
-  nameAr: string | null;
+  nameAr: string;
   nameEn: string | null;
-  price: number | null;
-  line: string | null;
+  price: number;
+  line: string;
+  sort: number | null;
   images: string[];
   description: string | null;
+  points: string[];
+  kcal: string | null;
+  kcalPer: string;
+  carbs: number | null;
+  sugars: number | null;
+  size: string | null;
   nutritionImage: string | null;
   ingredients: string | null;
   allergens: string[];
-  comingSoon: boolean | null;
-  sort: number | null;
+  color: string | null;
+  comingSoon: boolean;
 };
 
-const ALL_ALLERGENS: Allergen[] = ["milk", "soy", "treenuts", "peanuts", "coconut", "gluten"];
 const photosUrl = (outputs as { custom?: { photosUrl?: string } }).custom?.photosUrl ?? "";
+const KCAL_PER: { value: KcalPer; label: string }[] = [
+  { value: "piece", label: "للحبة (معدل)" },
+  { value: "10g", label: "لكل 10 غ" },
+  { value: "100g", label: "لكل 100 غ" },
+];
 
 // Phone photos are large: sent at most 1600 px wide/high as JPEG (on white, for labels with
 // a transparent background).
@@ -67,49 +85,71 @@ async function upload(file: File, slug: string): Promise<string> {
   return `${photosUrl}/${path}`;
 }
 
-export function rowFor(p: Product | null, saved?: { sort?: number | null; images?: (string | null)[] | null }): EditorRow {
+const strs = (v: (string | null)[] | null | undefined) => (v ?? []).filter((x): x is string => Boolean(x));
+const num = (v: number | null | undefined) => (v == null ? "" : String(v));
+
+// The editor's fields from the product's row (null = a new product).
+export function rowFor(r: CatalogRow | null): EditorRow {
   return {
-    nameAr: p?.nameAr ?? "",
-    nameEn: p?.nameEn ?? "",
-    price: p ? String(p.price) : "",
-    line: p?.line === "chocolate" ? "chocolate" : "truffle",
-    images: (saved?.images ?? []).filter((x): x is string => Boolean(x)),
-    description: p?.description ?? "",
-    nutritionImage: p?.nutritionPhoto ?? "",
-    ingredients: p?.ingredientsText ?? "",
-    allergens: p?.custom ? p.allergens : [],
-    comingSoon: Boolean(p?.comingSoon),
-    sort: saved?.sort != null ? String(saved.sort) : "",
+    nameAr: r?.nameAr ?? "",
+    nameEn: r?.nameEn ?? "",
+    price: r?.price ? String(r.price) : "",
+    line: r?.line === "chocolate" ? "chocolate" : "truffle",
+    sort: num(r?.sort),
+    images: strs(r?.images),
+    description: r?.description ?? "",
+    points: strs(r?.points).join("\n"),
+    kcal: r?.kcal ?? "",
+    kcalPer: r?.kcalPer === "10g" || r?.kcalPer === "100g" ? r.kcalPer : "piece",
+    carbs: num(r?.carbs),
+    sugars: num(r?.sugars),
+    size: r?.size ?? "",
+    nutritionImage: r?.nutritionImage ?? "",
+    ingredients: r?.ingredients ?? "",
+    allergens: strs(r?.allergens).filter((a): a is Allergen => (ALLERGENS as string[]).includes(a)),
+    color: r?.color ?? "",
+    comingSoon: Boolean(r?.comingSoon),
   };
 }
 
+// «5.2» or «5,2» → 5.2; "" → null; anything else → NaN (refused).
+function grams(v: string): number | null {
+  const t = v.trim().replace(",", ".");
+  if (!t) return null;
+  const n = Number(t);
+  return Number.isFinite(n) && n >= 0 ? n : NaN;
+}
+
 export function ProductEditor({
-  product,
-  base,
+  slug: existingSlug,
   initial,
   takenSlugs,
   onSave,
   onCancel,
 }: {
-  product: Product | null; // null = a new product
-  base: Product | null; // the product as in lib/products.ts (null for one added on /admin)
+  slug: string | null; // null = a new product
   initial: EditorRow;
   takenSlugs: string[];
   onSave: (s: EditorSave, isNew: boolean) => Promise<boolean>;
   onCancel: () => void;
 }) {
-  const isNew = product === null;
-  const own = isNew || !isBaseProduct(product.slug); // added on /admin: everything is editable
+  const isNew = existingSlug === null;
   const [f, setF] = useState<EditorRow>(initial);
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(0);
   const [error, setError] = useState("");
-  const slug = isNew ? newSlug(f.nameEn || f.nameAr, takenSlugs) : product.slug;
+  const slug = existingSlug ?? newSlug(f.nameEn || f.nameAr, takenSlugs);
   const set = <K extends keyof EditorRow>(k: K, v: EditorRow[K]) => setF((x) => ({ ...x, [k]: v }));
   const price = Number(f.price);
   const priceOk = Number.isInteger(price) && price >= 250;
-  // A product from the code shows its own photo until photos are added here.
-  const shownPhotos = f.images.length ? f.images : !own && base?.image ? [base.image] : [];
+  const kcal = cleanKcal(f.kcal);
+  const kcalOk = !f.kcal.trim() || kcal !== null;
+  const carbs = grams(f.carbs);
+  const sugars = grams(f.sugars);
+  const color = f.color.trim();
+  const colorOk = !color || /^#[0-9a-f]{6}$/i.test(color);
+  // How the calories will look on the shop.
+  const preview = kcal ? productFromRow({ slug, kcal, kcalPer: f.kcalPer }, true) : null;
 
   async function addFiles(files: FileList | null, to: "images" | "nutrition") {
     if (!files?.length) return;
@@ -121,7 +161,7 @@ export function ProductEditor({
       try {
         const url = await upload(file, slug);
         if (to === "nutrition") set("nutritionImage", url);
-        else setF((x) => ({ ...x, images: [...(x.images.length || own || !base?.image ? x.images : [base.image]), url] }));
+        else setF((x) => ({ ...x, images: [...x.images, url] }));
       } catch (err) {
         console.error("photo upload failed", err);
         setError(`تعذّر رفع ${file.name}. جرّب مرة ثانية.`);
@@ -132,7 +172,7 @@ export function ProductEditor({
   }
 
   function move(i: number, d: -1 | 1) {
-    const list = [...shownPhotos];
+    const list = [...f.images];
     const j = i + d;
     if (j < 0 || j >= list.length) return;
     [list[i], list[j]] = [list[j], list[i]];
@@ -142,23 +182,33 @@ export function ProductEditor({
   async function save() {
     if (!f.nameAr.trim()) return setError("اكتب الاسم بالعربي.");
     if (!priceOk) return setError("اكتب السعر بالدينار (250 أو أكثر).");
+    if (!kcalOk) return setError("السعرات: رقم مثل 38، أو مدى مثل 28-45.");
+    if (Number.isNaN(carbs) || Number.isNaN(sugars)) return setError("الكاربوهيدرات والسكريات: أرقام بالغرام، مثل 5.2.");
+    if (!colorOk) return setError("اللون مثل ‎#8A5A4A‎، أو خلّيه فارغ.");
     setBusy(true);
     setError("");
-    const same = (a: string, b: string | undefined) => (a.trim() && a.trim() !== (b ?? "") ? a.trim() : null);
+    const t = (v: string) => v.trim() || null;
     const ok = await onSave(
       {
         slug,
-        nameAr: own ? f.nameAr.trim() : same(f.nameAr, base?.nameAr),
-        nameEn: own ? f.nameEn.trim() || null : same(f.nameEn, base?.nameEn),
-        price: own || price !== base?.price ? price : null,
-        line: own ? f.line : null,
-        images: f.images,
-        description: f.description.trim() || null,
-        nutritionImage: f.nutritionImage || null,
-        ingredients: own ? f.ingredients.trim() || null : null,
-        allergens: own ? f.allergens : [],
-        comingSoon: own ? f.comingSoon : f.comingSoon === Boolean(base?.comingSoon) ? null : f.comingSoon,
+        nameAr: f.nameAr.trim(),
+        nameEn: t(f.nameEn),
+        price,
+        line: f.line,
         sort: f.sort.trim() ? Number(f.sort) : null,
+        images: f.images,
+        description: t(f.description),
+        points: f.points.split("\n").map((x) => x.replace(/^[\s•\-–·]+/, "").trim()).filter(Boolean),
+        kcal,
+        kcalPer: f.kcalPer,
+        carbs,
+        sugars,
+        size: t(f.size),
+        nutritionImage: t(f.nutritionImage),
+        ingredients: t(f.ingredients),
+        allergens: f.allergens,
+        color: color || null,
+        comingSoon: f.comingSoon,
       },
       isNew,
     );
@@ -172,33 +222,37 @@ export function ProductEditor({
         رمز المنتج (ثابت، ما يتغيّر أبداً): <code dir="ltr">{slug || "—"}</code>
         {isNew && <small> يتكوّن من الاسم الإنكليزي.</small>}
       </p>
+      <p className="hint">كل اللي هنا هو بالضبط اللي يشوفه الزبون بالموقع والتطبيق، والحقل الفارغ ما يظهر.</p>
 
       <div className="product-editor__grid">
         <label>
           الاسم بالعربي
-          <input value={f.nameAr} onChange={(e) => set("nameAr", e.target.value)} placeholder={base?.nameAr} />
+          <input value={f.nameAr} onChange={(e) => set("nameAr", e.target.value)} />
         </label>
         <label>
           الاسم بالإنكليزي
-          <input dir="ltr" value={f.nameEn} onChange={(e) => set("nameEn", e.target.value)} placeholder={base?.nameEn} />
+          <input dir="ltr" value={f.nameEn} onChange={(e) => set("nameEn", e.target.value)} />
         </label>
         <label className={f.price && !priceOk ? "has-error" : undefined}>
           السعر (دينار)
           <input inputMode="numeric" dir="ltr" value={f.price} onChange={(e) => set("price", e.target.value.replace(/[^\d]/g, ""))} />
           {priceOk && <small>{formatIQD(price)}</small>}
         </label>
-        {own && (
-          <label>
-            القسم
-            <select value={f.line} onChange={(e) => set("line", e.target.value as EditorRow["line"])}>
-              <option value="truffle">ترافل</option>
-              <option value="chocolate">شوكولاتة</option>
-            </select>
-          </label>
-        )}
         <label>
-          الترتيب بالمتجر (اختياري)
+          القسم
+          <select value={f.line} onChange={(e) => set("line", e.target.value as EditorRow["line"])}>
+            <option value="truffle">ترافل</option>
+            <option value="chocolate">شوكولاتة</option>
+          </select>
+        </label>
+        <label>
+          الترتيب بالمتجر
           <input inputMode="numeric" dir="ltr" value={f.sort} placeholder="—" onChange={(e) => set("sort", e.target.value.replace(/[^\d]/g, ""))} />
+          <small>الأصغر أول.</small>
+        </label>
+        <label>
+          الحجم أو الوزن (اختياري)
+          <input value={f.size} placeholder="مثلاً: العبوة ≈ 92 غ" onChange={(e) => set("size", e.target.value)} />
         </label>
       </div>
       {!isNew && <p className="hint">الطلبات القديمة تبقى بالاسم والسعر اللي انطلبت بيهم.</p>}
@@ -206,19 +260,19 @@ export function ProductEditor({
       <h3>الصور</h3>
       <p className="hint">الأولى هي الصورة الرئيسية. رتّبها بالأسهم.</p>
       <ul className="product-editor__photos">
-        {shownPhotos.map((src, i) => (
+        {f.images.map((src, i) => (
           <li key={src}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={src} alt="" />
             {i === 0 && <span className="product-editor__main">الرئيسية</span>}
             <span className="product-editor__tools">
-              <button type="button" onClick={() => move(i, 1)} disabled={i === shownPhotos.length - 1} aria-label="بعدها">
+              <button type="button" onClick={() => move(i, 1)} disabled={i === f.images.length - 1} aria-label="بعدها">
                 ←
               </button>
               <button type="button" onClick={() => move(i, -1)} disabled={i === 0} aria-label="قبلها">
                 →
               </button>
-              <button type="button" onClick={() => set("images", shownPhotos.filter((x) => x !== src))} aria-label="شيل الصورة">
+              <button type="button" onClick={() => set("images", f.images.filter((x) => x !== src))} aria-label="شيل الصورة">
                 ✕
               </button>
             </span>
@@ -231,12 +285,59 @@ export function ProductEditor({
           </label>
         </li>
       </ul>
+      <label className={colorOk ? undefined : "has-error"} style={{ marginTop: 10, maxWidth: 260 }}>
+        لون البطاقة لما ما اكو صورة (اختياري)
+        <span style={{ display: "flex", gap: 8, alignItems: "center" }}>
+          <input type="color" value={colorOk && color ? color : "#8a5a4a"} onChange={(e) => set("color", e.target.value)} aria-label="اختيار اللون" />
+          <input dir="ltr" value={f.color} placeholder="#8A5A4A" onChange={(e) => set("color", e.target.value)} />
+        </span>
+      </label>
 
       <h3>الوصف</h3>
       <label className="product-editor__wide">
-        <textarea rows={4} value={f.description} onChange={(e) => set("description", e.target.value)} placeholder={base?.taste ?? "شنو طعمها وشنو يميّزها"} />
-        <small>السطر الأول يظهر كوصف قصير.</small>
+        <textarea rows={4} value={f.description} onChange={(e) => set("description", e.target.value)} placeholder="شنو طعمها وشنو يميّزها" />
+        <small>السطر الأول يظهر كوصف قصير، وكل سطر فقرة.</small>
       </label>
+      <h3>النقاط</h3>
+      <label className="product-editor__wide">
+        <textarea rows={4} value={f.points} onChange={(e) => set("points", e.target.value)} placeholder={"بلا سكر مضاف\nبلا مواد حافظة"} />
+        <small>كل سطر نقطة، تظهر تحت الوصف.</small>
+      </label>
+
+      <h3>السعرات</h3>
+      <div className="product-editor__grid">
+        <label className={kcalOk ? undefined : "has-error"}>
+          السعرات (kcal)
+          <input dir="ltr" value={f.kcal} placeholder="38 أو 28-45" onChange={(e) => set("kcal", e.target.value)} />
+          <small>فارغ = ما تنحسب بعد، وما يظهر رقم.</small>
+        </label>
+        <label>
+          السعرات لـ
+          <select value={f.kcalPer} onChange={(e) => set("kcalPer", e.target.value as KcalPer)}>
+            {KCAL_PER.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className={Number.isNaN(carbs) ? "has-error" : undefined}>
+          كاربوهيدرات (غ)
+          <input inputMode="decimal" dir="ltr" value={f.carbs} placeholder="—" onChange={(e) => set("carbs", e.target.value)} />
+        </label>
+        <label className={Number.isNaN(sugars) ? "has-error" : undefined}>
+          سكريات (غ)
+          <input inputMode="decimal" dir="ltr" value={f.sugars} placeholder="—" onChange={(e) => set("sugars", e.target.value)} />
+        </label>
+      </div>
+      <p className="hint">
+        {preview ? (
+          <>
+            يظهر: <strong dir="ltr">{preview.kcal} kcal{kcalShort(preview)}</strong> · {kcalUnitAr(preview)}.{" "}
+          </>
+        ) : null}
+        الكاربوهيدرات والسكريات لنفس الكمية، وتظهر للزبائن اللي عندهم سكري.
+      </p>
 
       <h3>صورة القيم الغذائية</h3>
       <div className="product-editor__nutrition">
@@ -249,7 +350,7 @@ export function ProductEditor({
             </button>
           </>
         ) : (
-          !own && (base?.nutrition || base?.chocLabel) && <small>هسه تظهر صورة الملصق المعتمد.</small>
+          <small>ما اكو صورة: قسم القيم الغذائية ما يظهر.</small>
         )}
         <label className="btn btn--quiet btn--small">
           {f.nutritionImage ? "بدّلها" : "رفع صورة"}
@@ -257,28 +358,25 @@ export function ProductEditor({
         </label>
       </div>
 
-      {own && (
-        <>
-          <h3>المكونات</h3>
-          <label className="product-editor__wide">
-            <textarea rows={3} value={f.ingredients} onChange={(e) => set("ingredients", e.target.value)} />
+      <h3>المكونات</h3>
+      <label className="product-editor__wide">
+        <textarea rows={3} value={f.ingredients} onChange={(e) => set("ingredients", e.target.value)} placeholder="حمص، شوكولاتة داكنة، …" />
+        <small>افصل بينها بفارزة «،».</small>
+      </label>
+      <h3>يحتوي على</h3>
+      <p className="hint">مهم لتنبيهات الحساسية عند الزبائن.</p>
+      <div className="product-editor__checks">
+        {ALLERGENS.map((a) => (
+          <label key={a}>
+            <input
+              type="checkbox"
+              checked={f.allergens.includes(a)}
+              onChange={(e) => set("allergens", e.target.checked ? [...f.allergens, a] : f.allergens.filter((x) => x !== a))}
+            />
+            {ALLERGEN_WORD[a]}
           </label>
-          <h3>يحتوي على</h3>
-          <p className="hint">مهم لتنبيهات الحساسية عند الزبائن.</p>
-          <div className="product-editor__checks">
-            {ALL_ALLERGENS.map((a) => (
-              <label key={a}>
-                <input
-                  type="checkbox"
-                  checked={f.allergens.includes(a)}
-                  onChange={(e) => set("allergens", e.target.checked ? [...f.allergens, a] : f.allergens.filter((x) => x !== a))}
-                />
-                {ALLERGEN_WORD[a]}
-              </label>
-            ))}
-          </div>
-        </>
-      )}
+        ))}
+      </div>
 
       <label className="product-editor__check">
         <input type="checkbox" checked={f.comingSoon} onChange={(e) => set("comingSoon", e.target.checked)} />

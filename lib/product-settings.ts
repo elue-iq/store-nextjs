@@ -22,12 +22,12 @@ export type Catalog = {
   listed: (slug: string) => boolean; // is it shown in the shop
   hidden: (slug: string) => boolean;
   soldOut: (slug: string) => boolean;
-  comingSoon: (slug: string) => boolean; // not on sale yet (lib/products.ts comingSoon)
+  comingSoon: (slug: string) => boolean; // not on sale yet («قريباً» on /admin)
   discount: (p: Product) => number;
   price: (p: Product) => number; // the jar price customers pay (site price − discount)
 };
 
-// Also brings the product list up to date (names, prices, photos, new products: lib/products.ts).
+// Also brings the product list up to date (lib/products.ts: every product comes from these rows).
 export function catalogFrom(rows: ProductSettingRow[] | null | undefined): Catalog {
   // null = couldn't be read: keep the list as it was (never drop products on a failed read).
   if (Array.isArray(rows)) applyCatalog(rows);

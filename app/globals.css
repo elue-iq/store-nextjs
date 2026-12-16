@@ -629,15 +629,6 @@ p {
   white-space: nowrap;
 }
 
-.jar-label__sugar {
-  max-width: 7.5em;
-  opacity: 0.88;
-  text-align: right;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  font-size: 0.85em;
-}
-
 .jar-label--large .jar-label__band {
   padding: 0.8rem 0.5rem 0.95rem;
   font-size: 1rem;
@@ -645,10 +636,6 @@ p {
 
 .jar-label--large .jar-label__kcal {
   display: block;
-}
-
-.jar-label--large .jar-label__sugar {
-  max-width: none;
 }
 
 /* Product photo with the flavor's label band under it */
@@ -685,11 +672,6 @@ p {
 
 .jar-photo--large .jar-label__kcal {
   display: block;
-  white-space: nowrap;
-}
-
-.jar-photo--large .jar-label__sugar {
-  max-width: none;
   white-space: nowrap;
 }
 
@@ -3444,11 +3426,6 @@ body:has(.admin-app) .cold-banner {
   width: 100%;
   height: auto;
   border-radius: 6px;
-}
-.product__label figcaption {
-  margin-top: 0.5rem;
-  font-size: 0.85rem;
-  opacity: 0.75;
 }
 
 /* ---------- Admin: «لوحة المعلومات» (dashboard) ----------
@@ -6745,7 +6722,6 @@ button:not(:disabled):active,
 .nf-card__en { font-family: var(--font-display); font-style: italic; font-size: 13px; color: var(--muted); text-align: right; }
 .nf-card__kcal { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 12px; color: var(--muted); }
 .nf-chip { display: inline-flex; align-items: center; gap: 4px; padding: 1px 10px; border-radius: 999px; color: var(--paper); font-weight: 700; }
-.nf-mix { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.7; }
 .nf-tags { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 .nf-tags li { padding: 3px 12px; border-radius: 999px; background: var(--sage); color: var(--sage-deep); font-size: 12px; font-weight: 600; }
 .nf-tags--plain li { background: var(--paper); border: 1px solid var(--sand); color: var(--ink); font-size: 13px; font-weight: 400; }
@@ -6760,18 +6736,9 @@ button:not(:disabled):active,
 .nf-kcal__serving { background: var(--sand); color: var(--cocoa); }
 .nf-facts { background: var(--paper); border: 1px solid var(--sand); border-radius: 18px; padding: 14px 16px; }
 .nf-facts h2, .nf-ingredients h2 { margin: 0; font-size: 17px; font-weight: 800; }
-.nf-facts > p { margin: 0 0 8px; font-size: 12px; color: var(--muted); }
-.nf-facts dl { margin: 0; }
-.nf-facts__row { display: flex; justify-content: space-between; align-items: baseline; padding: 7px 0; border-top: 1px solid var(--sand); font-size: 14px; font-weight: 600; }
-.nf-facts__row dt, .nf-facts__row dd { margin: 0; }
-.nf-facts__row--total { font-weight: 700; }
-.nf-facts__row--sub { font-weight: 400; }
-.nf-facts__row--sub dt { padding-inline-start: 14px; color: var(--muted); }
 .nf-ingredients { display: flex; flex-direction: column; gap: 8px; }
 .nf-allergy { margin: 0; display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: 14px; background: #f3e0d6; color: var(--cocoa); font-size: 13px; line-height: 1.7; }
 .nf-allergy svg { color: var(--terracotta); flex-shrink: 0; margin-top: 3px; }
-.nf-note { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.7; }
-.nf-note a { color: var(--terracotta); font-weight: 600; }
 
 .lk-bar-space { height: 84px; }
 .lk-bar { position: fixed; z-index: 40; left: 14px; right: 14px; bottom: calc(14px + env(safe-area-inset-bottom)); max-width: 492px; margin: 0 auto; display: flex; align-items: center; gap: 8px; padding: 6px; border-radius: 999px; background: var(--paper); box-shadow: 0 6px 24px rgba(59, 42, 35, 0.18), 0 0 0 1px var(--sand); }
@@ -7715,9 +7682,6 @@ button.tag-chip {
 .nf-section { margin: 6px 0 -2px; font-size: 18px; font-weight: 800; color: var(--cocoa); }
 .nf-swatch { width: 84px; height: 84px; border-radius: 13px; flex-shrink: 0; display: grid; place-items: center; color: rgba(255, 255, 255, 0.9); font-family: var(--font-display); font-size: 18px; letter-spacing: 0.04em; }
 .nf-hero--choc { display: grid; place-items: center; height: 170px; color: rgba(255, 255, 255, 0.92); font-family: var(--font-display); font-size: 44px; letter-spacing: 0.04em; }
-.nf-facts--two .nf-facts__row { display: grid; grid-template-columns: minmax(0, 1fr) 76px 76px; gap: 6px; }
-.nf-facts--two .nf-facts__row dd { text-align: left; }
-.nf-facts__row--head { padding-top: 4px; border-top: 0; font-size: 12px; font-weight: 600; color: var(--muted); }
 
 /* Privacy policy */
 .privacy h2 { margin: 1.6rem 0 0.4rem; font-size: 1.15rem; }

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { products } from "@/lib/products";
+import { truffles } from "@/lib/products";
 import { site } from "@/lib/site";
 import { IconBag, IconForward, IconInstagram, IconLeaf, IconLinkedIn, IconStar, IconTikTok, IconWhatsApp } from "@/components/LinkIcons";
 import { loadCatalog } from "@/lib/catalog-server";
@@ -20,8 +20,10 @@ export const metadata: Metadata = {
 type Social = { href: string; label: string; detail: string; icon: React.ReactNode };
 
 export default async function LinksPage() {
-  await loadCatalog();
-  const flavors = products.filter((p) => p.nutrition && p.image);
+  const rows = await loadCatalog();
+  const hidden = new Set((rows ?? []).filter((r) => r.hidden).map((r) => r.slug));
+  // The jars on the «السعرات والمكونات» card: truffles on sale that have a photo and their facts.
+  const flavors = truffles.filter((p) => p.image && !hidden.has(p.slug) && (p.kcal || p.nutritionPhoto)).slice(0, 5);
   // Accounts shown in this order; one without a link in lib/site.ts is left out.
   const socials: Social[] = [
     { href: site.instagramUrl, label: "إنستغرام", detail: site.instagramHandle, icon: <IconInstagram /> },

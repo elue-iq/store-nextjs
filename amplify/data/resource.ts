@@ -434,20 +434,29 @@ const schema = a
         hidden: a.boolean(),
         // Dinars off each jar (not a percentage), shown to customers as the old price crossed out.
         discount: a.integer(),
-        // Set on /admin «المنتجات» (all optional; empty = the value in lib/products.ts). The slug is
-        // the product's permanent id: renaming changes only the names shown (old orders keep the
-        // names they were placed with). lib/products.ts applyCatalog.
+        // Everything about the product, set on /admin «المنتجات» (lib/products.ts reads only these;
+        // nothing about a product is in the code). The slug is the product's permanent id:
+        // renaming changes only the names shown (old orders keep the names they were placed with).
         nameAr: a.string(),
         nameEn: a.string(),
         price: a.integer(),
-        line: a.string(), // "truffle" | "chocolate" (products added on /admin)
+        line: a.string(), // "truffle" | "chocolate"
         images: a.string().array(), // photo URLs, the main one first
-        description: a.string(),
+        description: a.string(), // first line = the short taste line
+        points: a.string().array(), // the bullet points under the description
+        kcal: a.string(), // «38» or a range «28–45»; empty = not calculated (no number shown)
+        kcalPer: a.string(), // "piece" | "10g" | "100g"
+        carbs: a.float(), // grams, for the same amount as kcal (shown to customers with diabetes)
+        sugars: a.float(),
+        size: a.string(), // e.g. «العبوة ≈ 92 غ»
         nutritionImage: a.string(),
         ingredients: a.string(),
-        allergens: a.string().array(), // products added on /admin: lib/care.ts Allergen
+        allergens: a.string().array(), // lib/care.ts Allergen
+        color: a.string(), // tile colour when there's no photo, #rrggbb
         comingSoon: a.boolean(),
-        custom: a.boolean(), // added on /admin (not in lib/products.ts)
+        // No longer used (every product is now set here). Kept because app versions already on
+        // phones still ask for it: a field removed from the schema would break their reads.
+        custom: a.boolean(),
         sort: a.integer(),
       })
       .identifier(["slug"])

@@ -1,8 +1,9 @@
 import Image from "next/image";
 import { Listed, ProductPrice } from "@/components/ProductPrice";
 import Link from "next/link";
-import { chocolates, hasKcal, kcalText, nutNote, sharedPoints, truffles } from "@/lib/products";
-import { formatIQD, site, siteUrl } from "@/lib/site";
+import { chocolates, hasKcal, kcalText, truffles } from "@/lib/products";
+import { brandPoints, formatIQD, site, siteUrl } from "@/lib/site";
+import { allergyNote } from "@/lib/care";
 import { JarLabel } from "@/components/JarLabel";
 import { AddToCartButton } from "@/components/AddToCart";
 import { CareNote } from "@/components/CareNote";
@@ -39,7 +40,10 @@ const organizationJsonLd = () => ({
 });
 
 export default async function Home() {
-  await loadCatalog();
+  const rows = await loadCatalog();
+  // The allergy note covers the flavors on sale (from what /admin says each one contains).
+  const hidden = new Set((rows ?? []).filter((r) => r.hidden).map((r) => r.slug));
+  const nutNote = allergyNote(truffles.filter((p) => !hidden.has(p.slug) && !p.comingSoon));
   return (
     <>
       <script
@@ -149,7 +153,7 @@ export default async function Home() {
           </p>
         </div>
         <ul className="story__points">
-          {sharedPoints.map((point) => (
+          {brandPoints.map((point) => (
             <li key={point}>{point}</li>
           ))}
         </ul>
@@ -170,11 +174,13 @@ export default async function Home() {
             </div>
           ))}
         </div>
-        <div className="ingredients__flavors">
-          <p className="ingredients__allergy">
-            <strong>تنبيه للحساسية:</strong> {nutNote}
-          </p>
-        </div>
+        {nutNote && (
+          <div className="ingredients__flavors">
+            <p className="ingredients__allergy">
+              <strong>تنبيه للحساسية:</strong> {nutNote}
+            </p>
+          </div>
+        )}
       </section>
 
       <section className="section" aria-labelledby="fridge-title">

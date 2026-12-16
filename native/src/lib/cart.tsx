@@ -1,9 +1,11 @@
 // The cart on this phone: which products and how many. Kept on the phone (AsyncStorage), so it
-// is still there when the app is opened again. Prices come from the shared product data.
+// is still there when the app is opened again. Prices come from the products on /admin
+// (lib/catalog.ts); a line whose product isn't in the list (yet) is kept but not counted.
 
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { getProduct } from "@shared/products";
+import { useCatalog } from "./catalog";
 
 export type CartLine = { slug: string; qty: number };
 
@@ -29,13 +31,14 @@ const ActionsContext = createContext<CartActions | null>(null);
 export function CartProvider({ children }: { children: ReactNode }) {
   const [lines, setLines] = useState<CartLine[]>([]);
   const [ready, setReady] = useState(false);
+  const catalog = useCatalog(); // counts and totals follow the product list
 
   useEffect(() => {
     AsyncStorage.getItem(KEY)
       .then((raw) => {
         const saved = raw ? (JSON.parse(raw) as CartLine[]) : [];
-        // Only products that still exist and can be ordered.
-        setLines(saved.filter((l) => getProduct(l.slug) && !getProduct(l.slug)?.comingSoon && l.qty > 0));
+        // The product list may not be read yet: lines are kept, and checked when shown and ordered.
+        setLines(saved.filter((l) => l && typeof l.slug === "string" && l.qty > 0));
       })
       .catch(() => {})
       .finally(() => setReady(true));
@@ -68,15 +71,20 @@ export function CartProvider({ children }: { children: ReactNode }) {
     let count = 0;
     let jars = 0;
     let total = 0;
-    for (const l of lines) {
+    // Only products in the list that can be ordered (the saved lines keep the rest for later).
+    const shown = lines.filter((l) => {
       const p = getProduct(l.slug);
-      if (!p) continue;
+      return p && !p.comingSoon;
+    });
+    for (const l of shown) {
+      const p = getProduct(l.slug)!;
       count += l.qty;
-      if ((p.line ?? "truffle") === "truffle") jars += l.qty;
+      if (p.line === "truffle") jars += l.qty;
       total += p.price * l.qty;
     }
-    return { ready, lines, count, jars, total, add, setQty, clear };
-  }, [lines, ready, add, setQty, clear]);
+    return { ready, lines: shown, count, jars, total, add, setQty, clear };
+    // catalog: a new list re-counts the cart.
+  }, [lines, ready, add, setQty, clear, catalog]);
 
   return (
     <ActionsContext.Provider value={actions}>

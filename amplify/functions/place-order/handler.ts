@@ -239,12 +239,27 @@ async function nextOrderNumber(): Promise<string> {
   return `${PRODUCTION ? "EL" : "DEV"}-${String(n).padStart(4, "0")}`;
 }
 
-// Flavors the team has switched to «نفدت الكمية» on /admin.
-// Sold out, hidden and discounts per flavor (lib/product-settings.ts).
+// The products (/admin «المنتجات»: every product is a row there, nothing is in the code), with
+// sold out, hidden and discounts (lib/product-settings.ts). Read fresh when an order is priced.
+// On a failed read the list stays as it was (catalogFrom(null)).
 async function productCatalog(): Promise<Catalog> {
-  const { data, errors } = await client.models.ProductSetting.list({ limit: 100 });
+  const { data, errors } = await client.models.ProductSetting.list({ limit: 500 });
   if (errors?.length) console.error("product settings failed", JSON.stringify(errors));
-  return catalogFrom(data);
+  const catalog = catalogFrom(errors?.length && !data?.length ? null : data);
+  catalogAt = Date.now();
+  return catalog;
+}
+
+// Every request needs the product list (names, prices, gift campaigns): read it when this
+// function instance starts and again when it's more than a minute old.
+let catalogAt = 0;
+async function warmCatalog(): Promise<void> {
+  if (Date.now() - catalogAt < 60_000) return;
+  try {
+    await productCatalog();
+  } catch (err) {
+    console.error("product settings failed", err);
+  }
 }
 
 function baghdadTime(d: Date): string {
@@ -1680,6 +1695,7 @@ async function giftAdmin(event: { identity: unknown; arguments: GiftAdminArgs })
 // ---- Entry ----------------------------------------------------------------------
 
 export const handler = async (event: unknown) => {
+  await warmCatalog();
   if ((event as UrlEvent)?.requestContext?.http) return qiNotification(event as UrlEvent);
   // AppSync sends the operation name at the top level ({ typeName, fieldName, arguments,
   // identity, request }); `info.fieldName` is the other common shape, kept for direct calls.
@@ -1696,7 +1712,7 @@ export const handler = async (event: unknown) => {
   if (field === "campaignStats") return campaignStats(event as Parameters<typeof campaignStats>[0]);
   if (field === "giftOffer") return giftOffer();
   // Direct call from the Instagram DM function only (not an AppSync field): the product settings.
-  if (field === "productSettings") return (await client.models.ProductSetting.list({ limit: 100 })).data ?? [];
+  if (field === "productSettings") return (await client.models.ProductSetting.list({ limit: 500 })).data ?? [];
   if (field === "giftAdmin") return giftAdmin(event as Parameters<typeof giftAdmin>[0]);
   try {
     return await placeOrderHandler(event as PlaceOrderEvent);

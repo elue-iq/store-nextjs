@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { products } from "@/lib/products";
+import { hasFacts, products } from "@/lib/products";
 import { siteUrl } from "@/lib/site";
 import { loadCatalog } from "@/lib/catalog-server";
 
@@ -15,7 +15,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${base}/nutrition`, changeFrequency: "monthly", priority: 0.6 },
     { url: `${base}/privacy`, changeFrequency: "yearly", priority: 0.2 },
     ...products
-      .filter((p) => p.nutrition)
+      .filter(hasFacts)
       .map((p) => ({ url: `${base}/nutrition/${p.slug}`, changeFrequency: "monthly" as const, priority: 0.5 })),
     ...products.map((p) => ({
       url: `${base}/products/${p.slug}`,

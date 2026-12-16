@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { baseProduct, getProduct, isBaseProduct, products, type Product } from "@/lib/products";
+import { productFromRow, sortRows, type CatalogRow, type Product } from "@/lib/products";
 import { ProductEditor, rowFor, type EditorSave } from "./AdminProductEditor";
 import { dataClient } from "@/lib/data";
 import { useToast } from "./Toast";
@@ -11,11 +11,12 @@ import { cleanUnitPrice } from "@/lib/wholesale";
 import { cleanDiscount } from "@/lib/product-settings";
 import { loadWholesalePrice, saveWholesalePrice } from "@/lib/wholesale-admin";
 
-// The «المنتجات» screen of /admin, per flavor: in stock or sold out, shown in the shop or
-// hidden (kept in the system), and a discount in dinars off each jar (shown to customers).
-// The shop reads this straight away; placeOrder checks and prices every order with it.
+// The «المنتجات» screen of /admin: every product in the database (the only place products are
+// kept), with its stock, whether it's shown in the shop (hidden ones stay in the system), a discount
+// in dinars off each jar, and «تعديل» for everything customers see. The shop reads this straight
+// away; placeOrder checks and prices every order with it.
 type Setting = { available: boolean; hidden: boolean; discount: number };
-type Row = { slug: string; sort?: number | null; images?: (string | null)[] | null };
+type Row = CatalogRow & { available: boolean; hidden?: boolean | null; discount?: number | null };
 
 export function AdminStock() {
   const toast = useToast();
@@ -24,6 +25,10 @@ export function AdminStock() {
   const [saving, setSaving] = useState<string | null>(null);
   const [discountText, setDiscountText] = useState<Record<string, string>>({});
   const [rows, setRows] = useState<Record<string, Row>>({});
+  // Every row, also one that isn't complete yet (no price): shown here so it can be finished.
+  const list: Product[] = sortRows(Object.values(rows))
+    .map((r) => productFromRow(r, true))
+    .filter((p): p is Product => p !== null);
   const [editing, setEditing] = useState<string | null>(null); // a slug, or "new"
 
   function load() {
@@ -31,10 +36,9 @@ export function AdminStock() {
       .then(({ data, errors }) => {
         if (errors?.length) throw new Error(errors[0].message);
         const map: Record<string, Setting> = {};
-        for (const p of products) map[p.slug] = { available: true, hidden: false, discount: 0 };
         for (const s of data ?? []) map[s.slug] = { available: s.available, hidden: Boolean(s.hidden), discount: s.discount ?? 0 };
         setSettings(map);
-        setRows(Object.fromEntries((data ?? []).map((r) => [r.slug, r])));
+        setRows(Object.fromEntries((data ?? []).map((r) => [r.slug, r as Row])));
       })
       .catch(() => toast({ id: "stock", tone: "attention", message: "تعذّر تحميل المنتجات. حدّث الصفحة." }));
   }
@@ -44,26 +48,10 @@ export function AdminStock() {
   // Saves the editor. A new product is created (never over an existing one: the slug is new and
   // the database refuses a second row with the same slug) and starts hidden.
   async function saveProduct(e: EditorSave, isNew: boolean): Promise<boolean> {
-    const fields = {
-      nameAr: e.nameAr,
-      nameEn: e.nameEn,
-      price: e.price,
-      line: e.line,
-      images: e.images,
-      description: e.description,
-      nutritionImage: e.nutritionImage,
-      ingredients: e.ingredients,
-      allergens: e.allergens,
-      comingSoon: e.comingSoon,
-      sort: e.sort,
-    };
-    let res;
-    if (isNew) {
-      res = await dataClient.models.ProductSetting.create({ slug: e.slug, available: true, hidden: true, discount: 0, custom: true, ...fields });
-    } else {
-      res = await dataClient.models.ProductSetting.update({ slug: e.slug, ...fields });
-      if (!res.data) res = await dataClient.models.ProductSetting.create({ slug: e.slug, ...(settings?.[e.slug] ?? { available: true, hidden: false, discount: 0 }), ...fields });
-    }
+    const { slug, ...fields } = e;
+    const res = isNew
+      ? await dataClient.models.ProductSetting.create({ slug, available: true, hidden: true, discount: 0, ...fields })
+      : await dataClient.models.ProductSetting.update({ slug, ...fields });
     if (!res.data || res.errors?.length) {
       console.error("product save failed", res.errors);
       return false;
@@ -71,16 +59,15 @@ export function AdminStock() {
     await load();
     await stock.refresh();
     setEditing(null);
-    toast({ id: "stock", message: isNew ? `${e.nameAr}: انضاف، وهو مخفي. اضغط «ظاهر» لما يكون جاهز.` : `${e.nameAr ?? getProduct(e.slug)?.nameAr}: انحفظ` });
+    toast({ id: "stock", message: isNew ? `${e.nameAr}: انضاف، وهو مخفي. اضغط «ظاهر» لما يكون جاهز.` : `${e.nameAr}: انحفظ` });
     return true;
   }
 
-  const editorFor = (p: Product | null) => (
+  const editorFor = (slug: string | null) => (
     <ProductEditor
-      product={p}
-      base={p && isBaseProduct(p.slug) ? baseProduct(p.slug) : null}
-      initial={rowFor(p, p ? rows[p.slug] : undefined)}
-      takenSlugs={[...products.map((x) => x.slug), ...Object.keys(rows)]}
+      slug={slug}
+      initial={rowFor(slug ? rows[slug] : null)}
+      takenSlugs={Object.keys(rows)}
       onSave={saveProduct}
       onCancel={() => setEditing(null)}
     />
@@ -89,8 +76,7 @@ export function AdminStock() {
   async function save(slug: string, nameAr: string, change: Partial<Setting>, done: string) {
     if (!settings) return;
     setSaving(slug);
-    let res = await dataClient.models.ProductSetting.update({ slug, ...change });
-    if (!res.data) res = await dataClient.models.ProductSetting.create({ slug, ...settings[slug], ...change });
+    const res = await dataClient.models.ProductSetting.update({ slug, ...change });
     setSaving(null);
     if (!res.data || res.errors?.length) {
       console.error("product setting update failed", res.errors);
@@ -121,8 +107,8 @@ export function AdminStock() {
         <p className="panel-loading">جارٍ تحميل المنتجات…</p>
       ) : (
         <ul className="stock-list">
-          {products.map((p) => {
-            const st = settings[p.slug];
+          {list.map((p) => {
+            const st = settings[p.slug] ?? { available: true, hidden: false, discount: 0 };
             const typed = discountText[p.slug] ?? (st.discount ? String(st.discount) : "");
             const off = cleanDiscount(typed, p.price);
             const busy = saving === p.slug;
@@ -136,7 +122,7 @@ export function AdminStock() {
                 )}
                 <span className="stock-item__name">
                   {p.nameAr}
-                  {p.custom && <span className="stock-item__tag">جديد</span>}
+                  {!p.price && <span className="stock-item__tag">ناقص: السعر</span>}
                   {p.comingSoon && <span className="stock-item__tag">قريباً</span>}
                   {st.hidden && <span className="stock-item__tag">مخفي</span>}
                   <small dir="ltr">{p.nameEn}</small>
@@ -192,7 +178,7 @@ export function AdminStock() {
                 <button type="button" className="btn btn--quiet btn--small stock-item__edit" onClick={() => setEditing(editing === p.slug ? null : p.slug)}>
                   {editing === p.slug ? "إغلاق" : "تعديل"}
                 </button>
-                {editing === p.slug && <div className="stock-item__editor">{editorFor(p)}</div>}
+                {editing === p.slug && <div className="stock-item__editor">{editorFor(p.slug)}</div>}
               </li>
             );
           })}

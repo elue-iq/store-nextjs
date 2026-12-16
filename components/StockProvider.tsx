@@ -35,7 +35,7 @@ export function StockProvider({ children, initialRows }: { children: React.React
 
   const refresh = useCallback(async () => {
     try {
-      const { data, errors } = await dataClient.models.ProductSetting.list({ authMode: "apiKey", limit: 100 });
+      const { data, errors } = await dataClient.models.ProductSetting.list({ authMode: "apiKey", limit: 500 });
       if (errors?.length) throw new Error(errors[0].message);
       setRows(data ?? []);
     } catch (err) {

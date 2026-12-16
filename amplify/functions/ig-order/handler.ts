@@ -64,9 +64,9 @@ function itemsFrom(body: Record<string, unknown>): CartItem[] {
     .filter((i) => i.qty);
 }
 
-// The team's product settings (hidden flavors, discounts), read through placeOrder's function
-// (it has the data access), kept for a minute. Without them: every flavor at the site price
-// (placeOrder still prices the order and refuses hidden or sold-out flavors).
+// The products (/admin «المنتجات»: names, prices, hidden, discounts), read through placeOrder's
+// function (it has the data access), kept for a minute. On a failed read the list stays as it
+// was (placeOrder still prices the order and refuses hidden or sold-out products).
 let catalogCache: { at: number; catalog: Catalog } | null = null;
 async function shopCatalog(): Promise<Catalog> {
   if (catalogCache && Date.now() - catalogCache.at < 60_000) return catalogCache.catalog;
@@ -272,6 +272,8 @@ export const handler = async (event: UrlEvent) => {
     return json(400, { ok: false });
   }
 
+  // The product list lives in the database only: read it before anything else.
+  await shopCatalog();
   if (body.chat && typeof body.chat === "object") return json(200, await chatTurn(body));
   return json(200, await placeIgOrder(body));
 };
