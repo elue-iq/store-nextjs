@@ -17,7 +17,8 @@
 // are asked here (typed hidden, never saved) unless ~/.gradle/gradle.properties holds them.
 
 import { spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -75,19 +76,23 @@ const backToDev = () => live && spawnSync("git", ["checkout", "dev", "--"], { cw
 
 // ---- Native folders --------------------------------------------------------------------------
 
-// The generated ios/ or android/ folder for this app (Beta or live), from scratch when asked or
-// when the folder there is the other app.
+// The generated ios/ or android/ folder for this app (Beta or live). Made again from scratch for
+// every upload, and for dev/check whenever what it is made from changed since last time (new
+// native packages, app.json, app.config.ts, Beta ↔ live): an old folder misses new native code.
+function fingerprint(p) {
+  const h = createHash("sha256").update(`${p}|${variant}`);
+  for (const f of ["package.json", "app.json", "app.config.ts"]) h.update(readFileSync(join(NATIVE, f)));
+  return h.digest("hex");
+}
 function prebuild(p, { clean }) {
-  const have =
-    p === "ios"
-      ? existsSync(join(NATIVE, "ios")) && out("grep", ["-rhom1", "PRODUCT_BUNDLE_IDENTIFIER = [^;]*", ...findPbxproj()])
-      : existsSync(join(NATIVE, "android/app/build.gradle")) && out("grep", ["-m1", "applicationId", "android/app/build.gradle"]);
-  const right = typeof have === "string" && new RegExp(`${bundle.replace(/\./g, "\\.")}["'; ]*$`).test(have.trim());
-  if (!clean && right) return;
-  say(`${p}: generating the ${appName} project${clean ? " from scratch" : ""}`);
+  const mark = join(NATIVE, p, ".elue-prebuild");
+  const current = existsSync(mark) ? readFileSync(mark, "utf8").trim() : "";
+  if (!clean && current === fingerprint(p)) return;
+  say(`${p}: generating the ${appName} project from scratch`);
   run("npx", ["expo", "prebuild", "-p", p, "--clean"], { env });
   const check = p === "ios" ? out("grep", ["-rhom1", "PRODUCT_BUNDLE_IDENTIFIER = [^;]*", ...findPbxproj()]) : out("grep", ["-m1", "applicationId", "android/app/build.gradle"]);
   if (!check.includes(`${bundle}`) || (!live && !check.includes(".beta")) || (live && check.includes(".beta"))) fail(`Expected ${bundle}, got: ${check}`);
+  writeFileSync(mark, fingerprint(p));
 }
 function findPbxproj() {
   const ios = join(NATIVE, "ios");

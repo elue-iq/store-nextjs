@@ -58,10 +58,11 @@ command below first. Then check the name and bundle ID before you upload.
 
 Run these in `~/DEV/store-nextjs/native` (quit Xcode and Android Studio first).
 
-**Why Xcode's Run shows a black screen:** Run makes a **Debug** build, which loads the app's code
-from Metro (Expo's dev server on the Mac). Without Metro running there is nothing to draw, so the
-screen stays black. Archive makes a **Release** build with the code inside: TestFlight and the
-stores are not affected. `expo run` starts Metro itself.
+**Debug builds and Metro:** a Debug build (Xcode's Run, `npm run dev`) loads the app's code from
+Metro, Expo's dev server on the Mac. The app has `expo-dev-client`, so a Debug build opens Expo's
+launcher, which connects to Metro the same way Expo Go does (before it, a Debug build that didn't
+find Metro stayed black). Release builds (Archive, `npm run check`, TestFlight, the stores) have the
+code inside and don't use Metro or the launcher.
 
 iPhone simulator, exactly what TestFlight gets (code inside, no Metro):
 ```
