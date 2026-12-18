@@ -1067,10 +1067,14 @@ const appGiftOn = () => !PRODUCTION || site.appGift.enabled;
 //    and it belongs to this customer (a phone saved before sign-in is linked here);
 // 3. within `days` of the customer's first gift (kept per WhatsApp number: reinstalling the
 //    app never restarts it). «Once per customer» is the coupon's own rule (perCustomer 1).
+// The Android app (Google Play) follows these rules too: with notifications on it sends its
+// "fcm:<token>" address; without, "android-app:<visitor id>", which gets no gift (no_push).
+// The iPhone app (App Store) sends "ios-app:<visitor id>": Apple doesn't allow a reward for
+// turning notifications on (App Review Guideline 3.2.2), so there the gift is for ordering
+// from the app (lib/app-push.ts, native/src/lib/orders.ts).
 type AppGiftProblem = "not_app" | "no_push" | "expired";
-// The store apps send "ios-app:<visitor id>" (App Store) or "android-app:<visitor id>" (Google
-// Play) instead of a notification address (lib/app-push.ts, native/src/lib/orders.ts).
-const STORE_APP = /^(ios|android)-app:/;
+const STORE_APP = /^ios-app:/;
+const ANDROID_NO_PUSH = /^android-app:/;
 const APP_GIFT_MS = site.appGift.days * 24 * 60 * 60 * 1000;
 const APP_GIFT_TEXT: Record<AppGiftProblem, string> = {
   not_app: "التوصيل المجاني هدية لمن ينزّل تطبيق ÉLUE ويفعّل الإشعارات. الطلب لازم يكون من التطبيق: elue-iq.com/app.",
@@ -1086,6 +1090,7 @@ async function appGiftStart(phone: string): Promise<number | null> {
 
 async function appGiftProblem(owner: string | null, device: string | null, phone: string | null): Promise<AppGiftProblem | null> {
   if (!device) return "not_app";
+  if (ANDROID_NO_PUSH.test(device)) return "no_push";
   let start: number;
   if (STORE_APP.test(device)) {
     // The App Store app: Apple doesn't allow a reward for turning on notifications (guideline
@@ -1238,9 +1243,9 @@ async function appSubscribe(event: {
   // made-up address is refused), so the gift needs it (appGiftProblem).
   let giftSent = Boolean(saved?.giftSentAt);
   let expired = false;
-  // Not in the App Store app (apns:): Apple doesn't allow a reward for turning notifications on;
-  // its gift comes from ordering in the app instead (appGiftProblem).
-  if (appGiftOn() && a.installed && saved && !saved.giftSentAt && !native) {
+  // Also in the Android app (fcm:). Not in the App Store app (apns:): Apple doesn't allow a reward
+  // for turning notifications on; its gift comes from ordering in the app instead (appGiftProblem).
+  if (appGiftOn() && a.installed && saved && !saved.giftSentAt && !isApnsEndpoint(endpoint)) {
     const phone = owner ? await customerPhone(identity) : null;
     const starts = [Date.now(), await appStartOf(visitor), phone ? await appGiftStart(phone) : null].filter((n): n is number => n !== null);
     const endsAt = Math.min(...starts) + APP_GIFT_MS;

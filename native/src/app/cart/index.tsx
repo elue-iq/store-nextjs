@@ -2,6 +2,7 @@
 // «إتمام الطلب» opens the checkout (sign-in, delivery details, the order).
 
 import { GiftBanner } from "@/components/GiftBanner";
+import { NotifyStrip } from "@/components/NotifyStrip";
 import { useEffect, useState } from "react";
 import { router } from "expo-router";
 import { ScrollView, StyleSheet, View } from "react-native";
@@ -72,6 +73,7 @@ export default function CartScreen() {
       })}
 
       <GiftBanner style={{ marginTop: space.lg }} />
+      <NotifyStrip style={{ marginTop: space.lg }} />
       <Card style={{ marginTop: space.lg }}>
         <View style={styles.total}>
           <T v="title">المجموع</T>

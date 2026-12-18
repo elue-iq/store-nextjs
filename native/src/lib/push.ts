@@ -1,18 +1,20 @@
 // Order notifications («تأكّد طلبكم», «طلبكم بالطريق»…) and offers: on iPhone through Apple (APNs),
 // on Android through Google (FCM). The phone's token is saved on the server as "apns:<token>" or
 // "fcm:<token>" (appSubscribe); the server sends with place-order/apns.ts and fcm.ts.
-// Asked only when the customer chooses (after an order, or «تفعيل الإشعارات» in حسابي), never
-// as a condition for anything, and with no reward for saying yes (Apple 4.5.4, 3.2.2).
+// Never required: «بعدين» is always there (Apple 4.5.4). On iPhone nothing is given for saying yes
+// (Apple 3.2.2); on Android the app gift needs them on (place-order appGiftProblem).
 
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import Constants, { ExecutionEnvironment } from "expo-constants";
 import * as Notifications from "expo-notifications";
-import { Platform } from "react-native";
+import { useEffect, useState } from "react";
+import { AppState, Linking, Platform } from "react-native";
 import { gql } from "./api";
 import { visitorId } from "./visitor";
 
 const OFF = "elue.push.off"; // the customer turned them off in حسابي
-const SAVED = "elue.push.saved";
+// v2: saved again once so Android phones already on get the app gift's notification (19 Dec 2026).
+const SAVED = "elue.push.saved.v2";
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
@@ -39,10 +41,57 @@ export type PushState = "on" | "off" | "denied" | "unsupported";
 
 export async function pushState(): Promise<PushState> {
   if (!pushSupported()) return "unsupported";
-  const { status } = await Notifications.getPermissionsAsync();
-  if (status === "denied") return "denied";
+  const { status, canAskAgain } = await Notifications.getPermissionsAsync();
+  // «denied» = the phone won't show its question again: only the phone's settings can turn them on.
+  if (status === "denied" && !canAskAgain) return "denied";
   if (status !== "granted") return "off";
   return (await AsyncStorage.getItem(OFF)) === "1" ? "off" : "on";
+}
+
+// The state, shared by the screens (strips, pop-up, حسابي); checked again when the app comes back
+// (the customer may have turned them on in the phone's settings).
+let current: PushState | null = null;
+const listeners = new Set<(s: PushState) => void>();
+export async function checkPush(): Promise<PushState> {
+  const s = await pushState().catch(() => "off" as PushState);
+  if (s !== current) {
+    current = s;
+    listeners.forEach((f) => f(s));
+  }
+  return s;
+}
+let watching = false;
+export function usePushState(): PushState | null {
+  const [s, setS] = useState(current);
+  useEffect(() => {
+    listeners.add(setS);
+    if (!watching) {
+      watching = true;
+      void checkPush();
+      AppState.addEventListener("change", (a) => a === "active" && void checkPush());
+    }
+    return () => void listeners.delete(setS);
+  }, []);
+  return s;
+}
+
+// The «فعّلوا الإشعارات» button everywhere: the phone's question, or its settings when it won't ask.
+export async function askForPush(signedIn: boolean): Promise<PushState> {
+  if ((await pushState()) === "denied") {
+    await Linking.openSettings().catch(() => {});
+    return "denied";
+  }
+  const s = await turnOn(signedIn);
+  await checkPush();
+  return s;
+}
+
+// This phone's notification address as saved on the server ("fcm:<token>"), while they're on.
+export async function savedEndpoint(): Promise<string | null> {
+  if ((await pushState()) !== "on") return null;
+  const saved = await AsyncStorage.getItem(SAVED);
+  const token = saved?.split("|")[0];
+  return token ? `${prefix()}:${token}` : null;
 }
 
 async function save(signedIn: boolean): Promise<boolean> {
@@ -74,11 +123,13 @@ export async function turnOn(signedIn: boolean): Promise<PushState> {
   if (status !== "granted") return status === "denied" ? "denied" : "off";
   await AsyncStorage.removeItem(OFF);
   await save(signedIn).catch((e) => console.warn("push save failed", e));
+  await checkPush();
   return "on";
 }
 
 export async function turnOff(): Promise<void> {
   await AsyncStorage.setItem(OFF, "1");
+  await checkPush();
 }
 
 // On open and after sign-in: the token can change (restore, reinstall); save it again when needed.

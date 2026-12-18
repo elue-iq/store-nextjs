@@ -4,12 +4,13 @@
 
 import { Image } from "expo-image";
 import Svg, { Path } from "react-native-svg";
-import { router } from "expo-router";
-import { useState } from "react";
+import { router, useLocalSearchParams } from "expo-router";
+import { useEffect, useState } from "react";
 import { Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { chocolates, truffles, type Product } from "@shared/products";
 import { GiftBanner } from "@/components/GiftBanner";
+import { NotifyStrip } from "@/components/NotifyStrip";
 import { ProductTile } from "@/components/product";
 import { Chip, Logo, T, Tappable, tap } from "@/components/ui";
 import { catalogStatus, loadCatalog, useCatalog } from "@/lib/catalog";
@@ -24,6 +25,11 @@ export default function Home() {
   const cart = useCart();
   const shown = (list: Product[]) => list.filter((p) => catalog.listed(p.slug) && !p.comingSoon);
   const [line, setLine] = useState<"truffle" | "chocolate">("truffle");
+  // A notification or the offer pop-up can open Home on a category (lib/links.ts).
+  const asked = useLocalSearchParams<{ line?: string }>().line;
+  useEffect(() => {
+    if (asked === "truffle" || asked === "chocolate") setLine(asked);
+  }, [asked]);
   // The categories, in a row you can swipe (more lines can be added later without changing the layout).
   const lines = [
     { id: "truffle" as const, label: "ترافل", list: truffles },
@@ -88,6 +94,7 @@ export default function Home() {
             <Image source={{ uri: siteImage("/hero/truffle-fork.jpg") }} style={styles.heroImg} contentFit="cover" accessibilityLabel="ترافل ÉLUE" />
           </View>
           <GiftBanner style={{ marginTop: space.md }} />
+          <NotifyStrip style={{ marginTop: space.md }} />
         </View>
 
         <View style={[styles.pad, styles.grid]}>

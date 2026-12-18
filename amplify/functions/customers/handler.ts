@@ -544,6 +544,92 @@ async function customerAdmin(event: { identity: unknown; arguments: AdminArgs })
     return JSON.stringify({ ...preview, sent, failed, removed: gone.length, campaignId: campaign.id });
   }
 
+  // A notification to every phone with ÉLUE's notifications on (signed in or not), from
+  // «العروض والإشعارات». One a day at most per phone, and per customer (with the tag pushes).
+  if (a.action === "pushAllPreview" || a.action === "pushAllSend") {
+    const now = Date.now();
+    const [phones, records] = await Promise.all([
+      listAll((nextToken) => client.models.CustomerPush.list({ limit: 1000, nextToken })),
+      listAll((nextToken) => client.models.Customer.list({ limit: 1000, nextToken, selectionSet: ["phone", "ownerSub", "lastPushAt"] })),
+    ]);
+    const customerOf = new Map(records.filter((c) => c.ownerSub).map((c) => [c.ownerSub as string, c]));
+    const seen = new Set<string>();
+    const devices = phones.filter((p) => p.endpoint && !seen.has(p.endpoint) && seen.add(p.endpoint));
+    const recent = (at: string | null | undefined) => Boolean(at && now - Date.parse(at) < DAY);
+    const capped = new Set(devices.filter((p) => recent(p.lastPushAt) || recent(customerOf.get(p.ownerSub || subOf(p.owner))?.lastPushAt)));
+    const targets = devices.filter((p) => !capped.has(p));
+    const preview = { customers: 0, reachable: devices.length, capped: capped.size, willGet: targets.length, devices: targets.length };
+    if (a.action === "pushAllPreview") return JSON.stringify(preview);
+
+    const title = str(a.title, 60);
+    const body = str(a.body, 180);
+    const url = str(a.url, 200) ?? "/";
+    if (!title || !body) throw new Error("no_text");
+    if (!url.startsWith("/") || url.startsWith("//")) throw new Error("bad_url");
+    if (!targets.length) return JSON.stringify({ ...preview, sent: 0 });
+
+    const { data: campaign, errors } = await client.models.PushCampaign.create({
+      title,
+      body,
+      url,
+      tags: ["all"],
+      createdBy: await teamName(identity),
+      customers: devices.length,
+      phones: targets.length,
+      skipped: capped.size,
+      sent: 0,
+      failed: 0,
+      opens: 0,
+    });
+    if (!campaign || errors?.length) {
+      errs("saving the campaign failed", errors);
+      throw new Error("save_failed");
+    }
+    const link = `${url}${url.includes("?") ? "&" : "?"}n=${campaign.id}`;
+    let noKey = 0; // a phone whose service (Apple, Google, web) has no key set: counted, not fatal
+    const stamp = new Date().toISOString();
+    let sent = 0;
+    let failed = 0;
+    const gone: string[] = [];
+    const reachedSubs = new Set<string>();
+    for (let i = 0; i < targets.length; i += 25) {
+      const batch = targets.slice(i, i + 25);
+      const results = await Promise.all(
+        batch.map(async (p) => {
+          const res = await sendPush([{ id: p.id, endpoint: p.endpoint, p256dh: p.p256dh, authKey: p.authKey }], {
+            title,
+            body,
+            url: link,
+            tag: `c-${campaign.id.slice(0, 8)}`,
+          });
+          if (res.noKey) noKey++;
+          if (res.sent > 0) {
+            await client.models.CustomerPush.update({ id: p.id, lastPushAt: stamp });
+            const sub = p.ownerSub || subOf(p.owner);
+            if (sub) reachedSubs.add(sub);
+          }
+          return res;
+        }),
+      );
+      for (const res of results) {
+        sent += res.sent;
+        failed += res.failed;
+        gone.push(...res.gone);
+      }
+    }
+    // Customers reached here count for the one-a-day rule of the tag pushes too.
+    await Promise.all(
+      [...reachedSubs].map((sub) => {
+        const c = customerOf.get(sub);
+        return c ? client.models.Customer.update({ phone: c.phone, lastPushAt: stamp }).catch(() => null) : null;
+      }),
+    );
+    await Promise.all(gone.map((id) => client.models.CustomerPush.delete({ id }).catch(() => null)));
+    await client.models.PushCampaign.update({ id: campaign.id, sent, failed: failed + noKey });
+    if (!sent && noKey) throw new Error("no_push_key");
+    return JSON.stringify({ ...preview, sent, failed: failed + noKey, removed: gone.length, campaignId: campaign.id });
+  }
+
   if (a.action === "campaigns") {
     const list = await listAll((nextToken) => client.models.PushCampaign.list({ limit: 200, nextToken }));
     list.sort((x, y) => y.createdAt.localeCompare(x.createdAt));

@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { StatusChip } from "./OrderBits";
 import { formatPoints, pointsSummary, type PointsSummary } from "@/lib/loyalty";
 import { parseJsonResult } from "@/lib/json-result";
+import { shopLinks } from "@/lib/shop-links";
 import { baghdadTime, dataClient, type Order } from "@/lib/data";
 import { fullAddress } from "@/lib/iraq";
 import { getProduct, products } from "@/lib/products";
@@ -282,13 +283,6 @@ export function CustomerList({
 
 // ---- A notification to every customer with a tag -------------------------------------
 
-const LINKS: { url: string; label: string }[] = [
-  { url: "/", label: "الصفحة الرئيسية" },
-  { url: "/#flavors", label: "النكهات" },
-  ...products.map((p) => ({ url: `/products/${p.slug}`, label: p.nameAr })),
-  { url: "/app", label: "تنزيل التطبيق" },
-  { url: "/account", label: "حسابي" },
-];
 
 type Preview = { customers: number; reachable: number; capped: number; willGet: number; devices: number };
 
@@ -360,7 +354,7 @@ function PushComposer({ tags }: { tags: string[] }) {
       <label className="field">
         <span>يفتح على</span>
         <select value={url} onChange={(e) => setUrl(e.target.value)}>
-          {LINKS.map((l) => (
+          {shopLinks().map((l) => (
             <option key={l.url} value={l.url}>
               {l.label}
             </option>

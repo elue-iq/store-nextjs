@@ -1,8 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { uploadData } from "aws-amplify/storage";
-import outputs from "@/amplify_outputs.json";
+import { photosUrl, uploadPhoto } from "@/lib/photo-upload";
 import { ALLERGEN_WORD, type Allergen } from "@/lib/care";
 import { ALLERGENS, cleanKcal, kcalShort, kcalUnitAr, newSlug, productFromRow, type CatalogRow, type KcalPer } from "@/lib/products";
 import { formatIQD } from "@/lib/site";
@@ -56,34 +55,11 @@ export type EditorSave = {
   comingSoon: boolean;
 };
 
-const photosUrl = (outputs as { custom?: { photosUrl?: string } }).custom?.photosUrl ?? "";
 const KCAL_PER: { value: KcalPer; label: string }[] = [
   { value: "piece", label: "للحبة (معدل)" },
   { value: "10g", label: "لكل 10 غ" },
   { value: "100g", label: "لكل 100 غ" },
 ];
-
-// Phone photos are large: sent at most 1600 px wide/high as JPEG (on white, for labels with
-// a transparent background).
-async function shrink(file: File): Promise<Blob> {
-  const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
-  const ctx = canvas.getContext("2d")!;
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  return new Promise((ok, fail) => canvas.toBlob((b) => (b ? ok(b) : fail(new Error("encode"))), "image/jpeg", 0.86));
-}
-
-async function upload(file: File, slug: string): Promise<string> {
-  const blob = await shrink(file);
-  const path = `products/${slug}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
-  await uploadData({ path, data: blob, options: { contentType: "image/jpeg" } }).result;
-  return `${photosUrl}/${path}`;
-}
 
 const strs = (v: (string | null)[] | null | undefined) => (v ?? []).filter((x): x is string => Boolean(x));
 const num = (v: number | null | undefined) => (v == null ? "" : String(v));
@@ -159,7 +135,7 @@ export function ProductEditor({
     setUploading((n) => n + list.length);
     for (const file of list) {
       try {
-        const url = await upload(file, slug);
+        const url = await uploadPhoto(file, `products/${slug}`);
         if (to === "nutrition") set("nutritionImage", url);
         else setF((x) => ({ ...x, images: [...x.images, url] }));
       } catch (err) {

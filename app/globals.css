@@ -7753,3 +7753,18 @@ body:has(.stage-banner) .site-header {
 .product-editor__actions { display: flex; gap: 10px; margin-top: 18px; }
 .stock-item { flex-wrap: wrap; }
 .stock-item:has(.stock-item__editor) { grid-column: 1 / -1; }
+
+/* ---------- Admin: «العروض والإشعارات» ---------- */
+.offers-block { margin-bottom: 18px; }
+.offers-block h3 { font-size: 1rem; margin: 18px 0 6px; }
+.offers-past { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.offers-past li { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid var(--sand); border-radius: 10px; background: var(--paper); }
+.offers-past span { font-size: 0.9rem; }
+.offers-past small { color: var(--muted); }
+.offers-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 10px; }
+.offers-list li { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px; border: 1px solid var(--sand); border-radius: 12px; background: var(--paper); }
+.offers-list li.is-live { border-color: var(--terracotta); }
+.offers-list img { width: 64px; height: 80px; object-fit: cover; border-radius: 8px; background: var(--sand); }
+.offers-list__text { display: grid; gap: 2px; flex: 1; min-width: 160px; }
+.offers-list__text small { color: var(--muted); }
+.offers-list__tools { display: flex; gap: 6px; }

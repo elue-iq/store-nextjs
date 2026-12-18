@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 
-export type AdminView = "orders" | "dashboard" | "customers" | "products" | "delivery" | "reviews" | "prep" | "coupons" | "rewards" | "affiliates" | "gifts" | "settings";
+export type AdminView = "orders" | "dashboard" | "customers" | "products" | "delivery" | "reviews" | "prep" | "coupons" | "rewards" | "affiliates" | "gifts" | "offers" | "settings";
 
 // The admin's side menu (opens from the ☰ button). One tap to any section, so the
 // order list stays about orders only.
@@ -66,6 +66,7 @@ export function AdminDrawer({
         {item("products", "المنتجات")}
         {item("delivery", "شركات التوصيل")}
         {item("reviews", "التقييمات")}
+        {item("offers", "العروض والإشعارات")}
         {item("coupons", "الكوبونات")}
         {item("rewards", "المكافآت والنقاط")}
         {item("gifts", "حملات الهدايا")}

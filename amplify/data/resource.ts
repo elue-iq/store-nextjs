@@ -391,6 +391,8 @@ const schema = a
         // customer's phones by it (reads return «owner» in a shortened form).
         ownerSub: a.string(),
         visitor: a.string(), // the installed app's visitor id: its gift clock (AppStart)
+        // The last notification sent to everyone (/admin «العروض والإشعارات»): at most one a day.
+        lastPushAt: a.datetime(),
       })
       .secondaryIndexes((index) => [index("endpoint"), index("owner"), index("ownerSub")])
       // Written only by the server (appSubscribe): a customer can see and remove their own phones.
@@ -512,12 +514,26 @@ const schema = a
       .authorization((allow) => [allow.group("ADMINS").to(["read"])]),
 
     // A notification the team sent to a group of customers (by tag), and how it went.
+    // The offer pop-up in the app (/admin «العروض والإشعارات»): one picture; a tap opens `link`
+    // (a page of the shop: /products/<slug>, /#chocolate, /order…). The app shows the newest active
+    // one whose dates have started and not ended, once per phone (native/src/components/PromoPopup).
+    Promo: a
+      .model({
+        title: a.string().required(), // for the team only
+        image: a.string().required(),
+        link: a.string(),
+        active: a.boolean().required(),
+        startsAt: a.datetime(),
+        endsAt: a.datetime(),
+      })
+      .authorization((allow) => [allow.publicApiKey().to(["read"]), allow.group("ADMINS")]),
+
     PushCampaign: a
       .model({
         title: a.string().required(),
         body: a.string().required(),
         url: a.string(),
-        tags: a.string().array(),
+        tags: a.string().array(), // ["all"]: every phone with notifications on
         createdBy: a.string(),
         customers: a.integer(), // customers in the group
         phones: a.integer(), // their devices with notifications on

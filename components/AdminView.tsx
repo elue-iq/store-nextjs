@@ -23,6 +23,7 @@ import { AdminCoupons } from "./AdminCoupons";
 import { AdminRewards } from "./AdminRewards";
 import { AdminAffiliates } from "./AdminAffiliates";
 import { AdminGifts } from "./AdminGifts";
+import { AdminOffers } from "./AdminOffers";
 import { callGiftAdmin } from "@/lib/gift-admin";
 import { MANUAL_GIFT } from "@/lib/gifts";
 import { AdminDashboard } from "./AdminDashboard";
@@ -61,7 +62,7 @@ function orderFromUrl(): string | null {
 // Which section the list screen shows (?view=dashboard etc.), so a refresh stays there.
 function viewFromUrl(): View {
   const v = new URLSearchParams(window.location.search).get("view");
-  return v === "dashboard" || v === "customers" || v === "products" || v === "delivery" || v === "reviews" || v === "prep" || v === "coupons" || v === "rewards" || v === "affiliates" || v === "gifts" || v === "settings"
+  return v === "dashboard" || v === "customers" || v === "products" || v === "delivery" || v === "reviews" || v === "prep" || v === "coupons" || v === "rewards" || v === "affiliates" || v === "gifts" || v === "offers" || v === "settings"
     ? v
     : "orders";
 }
@@ -643,6 +644,17 @@ export function AdminView() {
         {pullEl}
         {listHead("المكافآت والنقاط", "شنو يگدر يشتري العميل بنقاطه، ونقاط يدوية")}
         <AdminRewards orders={orders} onOpenOrder={openOrder} />
+        {drawer}
+      </div>
+    );
+  }
+
+  if (view === "offers") {
+    return (
+      <div className="admin-screen">
+        {pullEl}
+        {listHead("العروض والإشعارات", "إشعار لكل المستخدمين، ونافذة العرض بالتطبيق")}
+        <AdminOffers />
         {drawer}
       </div>
     );

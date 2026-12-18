@@ -5,6 +5,7 @@ import { Platform } from "react-native";
 import { gql, parseJson } from "./api";
 import { site } from "@shared/site";
 import { visitorId } from "./visitor";
+import { savedEndpoint } from "./push";
 
 export type Quote = {
   subtotal: number;
@@ -18,13 +19,19 @@ export type Quote = {
   coupon: { code: string; ok: boolean; label?: string; error?: string | null } | null;
 };
 
-// The store apps send "ios-app:<visitor id>" / "android-app:<visitor id>": the first order gets the
-// app's free delivery (place-order appGiftProblem). Not tied to notifications (Apple 3.2.2).
+// Which installed app this is, for the app gift (place-order appGiftProblem):
+// - iPhone: "ios-app:<visitor id>": the gift is for ordering from the app, notifications on or
+//   off (Apple 3.2.2 doesn't allow a reward for turning them on);
+// - Android: with notifications on, this phone's notification address ("fcm:<token>"), the
+//   gift's proof; without, "android-app:<visitor id>" (no gift until they're on).
 export async function appDevice(): Promise<string | undefined> {
   if (Platform.OS === "ios") return `ios-app:${await visitorId()}`;
-  if (Platform.OS === "android") return `android-app:${await visitorId()}`;
+  if (Platform.OS === "android") return (await savedEndpoint()) ?? `android-app:${await visitorId()}`;
   return undefined;
 }
+
+// Android: the gift waits for notifications (shown as «فعّلوا الإشعارات…» instead of the clock).
+export const giftNeedsPush = Platform.OS === "android";
 
 // The app gift (site.appGift): free delivery on the first order, for 48 hours from the first open.
 // The server keeps the clock and decides (appGiftStatus, place-order appGiftProblem); the app only
@@ -52,7 +59,9 @@ export async function getQuote(items: { slug: string; qty: number }[], signedIn:
     const q = parseJson<Quote>(d.quote);
     return q && typeof q.total === "number" ? q : null;
   };
-  if (couponCode || !appGiftRunning()) {
+  // Android without notifications: no gift yet (the server would refuse it).
+  const waiting = giftNeedsPush && !(await savedEndpoint());
+  if (couponCode || !appGiftRunning() || waiting) {
     giftOk = false;
     return ask(couponCode);
   }

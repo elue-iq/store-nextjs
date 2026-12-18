@@ -5,14 +5,14 @@ import { BodoniModa_400Regular, BodoniModa_400Regular_Italic, BodoniModa_500Medi
 import { Cairo_400Regular, Cairo_500Medium, Cairo_600SemiBold, Cairo_700Bold, useFonts } from "@expo-google-fonts/cairo";
 import { NativeTabs } from "expo-router/native-tabs";
 import * as SplashScreen from "expo-splash-screen";
-import { router } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { Pressable, Text, View } from "react-native";
-import { NotifyAsk } from "@/components/NotifyAsk";
+import { OpenPrompts } from "@/components/OpenPrompts";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { CartProvider, useCart } from "@/lib/cart";
 import { appGiftStatus } from "@/lib/orders";
+import { openLink, reportOpen } from "@/lib/links";
 import { onNotificationTap, refreshIfOn } from "@/lib/push";
 import { colors, fonts } from "@/theme";
 
@@ -39,7 +39,7 @@ export default function RootLayout() {
     <AuthProvider>
     <CartProvider>
       <AppEffects />
-      <NotifyAsk />
+      <OpenPrompts />
       {/* Right-to-left everywhere (also in Expo Go, which ignores the app's RTL setting). */}
       <View style={{ flex: 1, direction: "rtl", backgroundColor: colors.cream }}>
         <StatusBar style="dark" />
@@ -51,16 +51,14 @@ export default function RootLayout() {
 }
 
 // On open: start the app gift's clock, keep this phone's notification address current, and
-// open the right screen when a notification is tapped.
+// open the right screen when a notification is tapped (lib/links.ts).
 function AppEffects() {
   const auth = useAuth();
   useEffect(() => {
     void appGiftStatus();
     return onNotificationTap((url) => {
-      const order = url.match(/[?&]order=([^&]+)/)?.[1];
-      if (order) router.navigate({ pathname: "/orders", params: { order: decodeURIComponent(order) } });
-      else if (url.startsWith("/account")) router.navigate("/account");
-      else router.navigate("/");
+      void reportOpen(url);
+      openLink(url);
     });
   }, []);
   useEffect(() => {

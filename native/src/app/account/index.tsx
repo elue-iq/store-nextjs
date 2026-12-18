@@ -81,7 +81,7 @@ function Notifications({ signedIn }: { signedIn: boolean }) {
             const r = await turnOn(signedIn);
             setState(r);
             if (r === "denied") {
-              Alert.alert("الإشعارات مطفية", "تكدرون تشغلونها من إعدادات الآيفون ← ÉLUE ← الإشعارات.", [
+              Alert.alert("الإشعارات مطفية", "تگدرون تشغلونها من إعدادات الجهاز ← ÉLUE ← الإشعارات.", [
                 { text: "رجوع", style: "cancel" },
                 { text: "الإعدادات", onPress: () => void Linking.openSettings() },
               ]);
