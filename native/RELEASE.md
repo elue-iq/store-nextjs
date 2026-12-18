@@ -25,6 +25,37 @@ command below first. Then check the name and bundle ID before you upload.
 
 ---
 
+## Test on the Mac first (before any upload)
+
+Run these in `~/DEV/store-nextjs/native` (quit Xcode and Android Studio first).
+
+**Why Xcode's Run shows a black screen:** Run makes a **Debug** build, which loads the app's code
+from Metro (Expo's dev server on the Mac). Without Metro running there is nothing to draw, so the
+screen stays black. Archive makes a **Release** build with the code inside: TestFlight and the
+stores are not affected. `expo run` starts Metro itself.
+
+iPhone simulator, exactly what TestFlight gets (code inside, no Metro):
+```
+APP_VARIANT=beta npx expo run:ios --configuration Release --device
+```
+iPhone simulator for development (live reload, starts Metro):
+```
+APP_VARIANT=beta npx expo run:ios
+```
+Android emulator, release build (signed with a test key, fine on the Mac):
+```
+APP_VARIANT=beta npx expo prebuild -p android --clean   # once, if android/ is the live app
+APP_VARIANT=beta npx expo run:android --variant release
+```
+Android for development:
+```
+APP_VARIANT=beta npx expo run:android
+```
+Staying in Xcode instead: Product → Scheme → Edit Scheme → Run → Build Configuration → **Release**.
+The Beta shows «TEST» under the logo on Home.
+
+---
+
 ## 0. Before every new upload: raise the numbers
 
 In `native/app.json`:
