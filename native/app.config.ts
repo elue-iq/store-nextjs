@@ -8,8 +8,18 @@
 // @ts-ignore: Node module, read by Expo when it builds (no Node types in the app).
 import { execSync } from "node:child_process";
 // @ts-ignore: Node module.
-import { existsSync } from "node:fs";
-import { withAndroidManifest, withAppBuildGradle, withStringsXml, type ConfigPlugin } from "expo/config-plugins";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+// @ts-ignore: Node module.
+import { join } from "node:path";
+import {
+  withAndroidManifest,
+  withAppBuildGradle,
+  withAppDelegate,
+  withDangerousMod,
+  withInfoPlist,
+  withStringsXml,
+  type ConfigPlugin,
+} from "expo/config-plugins";
 import type { ConfigContext, ExpoConfig } from "expo/config";
 
 function branch(): string {
@@ -72,6 +82,59 @@ const withUploadKey: ConfigPlugin = (config) =>
     return c;
   });
 
+// iPhone: the window. Since Expo SDK 58 (iOS 27) the app's window is made by SceneDelegate, which
+// UIKit finds by the class name in Info.plist. The template names it «<module>.SceneDelegate»;
+// built with Xcode 27.3 for the iOS 27.2 simulator that name found nothing: no window, a black
+// screen after the splash, no crash, no error. The class also carries the plain Objective-C name
+// «SceneDelegate» (@objc(SceneDelegate) in the template), which always resolves, so Info.plist
+// uses that. Two log lines (Console app → the simulator or phone → search «ELUE:») show the
+// class was found and the window was made, so a black screen can be told apart in a minute.
+const SCENE_CLASS = "SceneDelegate";
+const withSceneWindow: ConfigPlugin = (config) => {
+  config = withInfoPlist(config, (c) => {
+    const roles = (c.modResults as any).UIApplicationSceneManifest?.UISceneConfigurations?.UIWindowSceneSessionRoleApplication;
+    for (const r of Array.isArray(roles) ? roles : []) r.UISceneDelegateClassName = SCENE_CLASS;
+    return c;
+  });
+  config = withAppDelegate(config, (c) => {
+    const ret = "    return super.application(application, didFinishLaunchingWithOptions: launchOptions)";
+    if (c.modResults.language === "swift" && !c.modResults.contents.includes("ELUE: launch") && c.modResults.contents.includes(ret)) {
+      c.modResults.contents = c.modResults.contents.replace(
+        ret,
+        `    let roles = ((Bundle.main.object(forInfoDictionaryKey: "UIApplicationSceneManifest") as? [String: Any])?["UISceneConfigurations"] as? [String: Any])?["UIWindowSceneSessionRoleApplication"] as? [[String: Any]]
+    let sceneClass = roles?.first?["UISceneDelegateClassName"] as? String ?? "(none)"
+    NSLog("ELUE: launch, scene delegate %@ %@", sceneClass, NSClassFromString(sceneClass) == nil ? "NOT FOUND" : "found")
+${ret}`,
+      );
+    }
+    return c;
+  });
+  return withDangerousMod(config, [
+    "ios",
+    (c) => {
+      const file = join(c.modRequest.platformProjectRoot, c.modRequest.projectName ?? "", "SceneDelegate.swift");
+      if (existsSync(file)) {
+        const src = readFileSync(file, "utf8");
+        if (src.includes(`@objc(${SCENE_CLASS})`) && !src.includes("ELUE: window")) {
+          writeFileSync(
+            file,
+            src.replace("internal import Expo\n", "internal import Expo\nimport UIKit\n").replace(
+              "  // Extension point for config plugins.\n",
+              `  // Extension point for config plugins.
+  override func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
+    super.scene(scene, willConnectTo: session, options: connectionOptions)
+    NSLog("ELUE: window %@", window == nil ? "MISSING" : "made")
+  }
+`,
+            ),
+          );
+        }
+      }
+      return c;
+    },
+  ]);
+};
+
 // Build numbers: scripts/app.mjs gives each build its own from the date and time (always higher
 // than the last upload); without them, the numbers in app.json.
 const iosBuild = process.env.ELUE_IOS_BUILD;
@@ -103,5 +166,5 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     },
     extra: { ...config.extra, stage: live ? "live" : "test" },
   };
-  return withUploadKey(withNoRestartOnLocale(withAndroidLabel(base, shown)));
+  return withSceneWindow(withUploadKey(withNoRestartOnLocale(withAndroidLabel(base, shown))));
 };
