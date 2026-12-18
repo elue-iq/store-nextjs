@@ -47,7 +47,15 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "lint": "expo lint",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "dev": "node scripts/app.mjs dev ios",
+    "dev:android": "node scripts/app.mjs dev android",
+    "check": "node scripts/app.mjs check ios",
+    "check:android": "node scripts/app.mjs check android",
+    "build:ios": "node scripts/app.mjs build ios",
+    "build:android": "node scripts/app.mjs build android",
+    "release:ios": "node scripts/app.mjs release ios",
+    "release:android": "node scripts/app.mjs release android"
   },
   "private": true
 }

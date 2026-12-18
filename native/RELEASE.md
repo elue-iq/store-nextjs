@@ -11,6 +11,35 @@ Two apps come from the same code:
 | Goes to | TestFlight «ÉLUE Beta» / your phone | App Store / Google Play |
 | Home screen shows | «نسخة تجريبية · TEST» under the logo | nothing |
 
+## The short way: one command each
+
+Run in `~/DEV/store-nextjs/native`. Each one first switches to the right branch and pulls (it stops
+if you have local changes), and every build gets its own build number from the date and time
+(iOS `261218.1745`, Android minutes since 2026), so there is nothing to raise by hand. Only the
+version people see (`version` in `app.json`, e.g. `1.4.0`) is yours to change for a new release.
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | ÉLUE Beta on the iPhone simulator, live reload (Metro starts by itself) |
+| `npm run dev:android` | the same on the Android emulator / a phone on USB |
+| `npm run check` | ÉLUE Beta on the iPhone simulator as a **Release** build: exactly what TestFlight gets |
+| `npm run check:android` | the same on Android |
+| `npm run build:ios` | ÉLUE Beta: archive + upload to **TestFlight**, no Xcode clicks |
+| `npm run build:android` | ÉLUE Beta APK (in `native/build/`), installed on the emulator / phone if one is on |
+| `npm run release:ios` | ÉLUE (live, `amplify` branch): archive + upload to **App Store Connect** → then Submit for Review there |
+| `npm run release:android` | ÉLUE (live): the signed `.aab` in `native/build/` → drag it into Play Console |
+
+- To pick the simulator: `npm run dev -- --device` (or `npm run check -- --device`).
+- `build:ios` / `release:ios` upload with the Apple account signed in to Xcode (Xcode → Settings → Accounts).
+- Android builds ask for the upload key's passwords (typed hidden, never saved). To skip the
+  question, put them once in `~/.gradle/gradle.properties` on the Mac:
+  `ELUE_UPLOAD_STORE_PASSWORD=…` and `ELUE_UPLOAD_KEY_PASSWORD=…`
+- `release:*` needs the live website/backend deployed first ("deploy", section 3a).
+
+The manual steps below do the same thing by hand.
+
+---
+
 > ⚠️ **Open the right folder.** The app is `~/DEV/store-nextjs/native/ios`. The folder
 > `~/DEV/store-nextjs/mobile/` is the **old** app (the website inside a frame): never open or
 > archive it. `xed ios` (run inside `native`) always opens the right project. If you open it by
