@@ -8,19 +8,22 @@
 //   npm run build:ios        ÉLUE Beta → TestFlight (archived and uploaded, no Xcode clicks)
 //   npm run build:android    ÉLUE Beta → an APK, installed on the emulator / phone if one is on
 //   npm run release:ios      ÉLUE (live, amplify branch) → App Store Connect
-//   npm run release:android  ÉLUE (live, amplify branch) → the .aab for Google Play
+//   npm run release:android  ÉLUE (live, amplify branch) → the .aab, uploaded to Google Play
+//                            (Internal testing; --track=alpha = Closed testing, --track=production)
 //
 // Every build gets its own build number from the date and time, so it is always higher than the
 // last upload: iOS «261218.1745» (yymmdd.hhmm), Android minutes since 2026 (+1000). The version
 // people see (1.4.0) stays in app.json: change it there for a new release.
 // Android signing: the upload key (~/DEV/Keys/elue-release.jks, alias elue-release). Its passwords
 // are asked here (typed hidden, never saved) unless ~/.gradle/gradle.properties holds them.
+// Google Play upload: a service-account key at ~/DEV/Keys/play-upload.json (RELEASE.md, one-time
+// setup). Without it the .aab is built and shown in Finder to upload by hand.
 
 import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash, createSign } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const NATIVE = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -28,9 +31,12 @@ const OUT = join(NATIVE, "build");
 const TEAM = "P7QC45R9LQ";
 const KEYSTORE = process.env.ELUE_KEYSTORE ?? join(homedir(), "DEV/Keys/elue-release.jks");
 const KEY_ALIAS = process.env.ELUE_KEY_ALIAS ?? "elue-release";
+const PLAY_KEY = process.env.ELUE_PLAY_KEY ?? join(homedir(), "DEV/Keys/play-upload.json");
 
 const [job, platform] = process.argv.slice(2);
-const extra = process.argv.slice(4);
+const trackArg = process.argv.slice(4).find((a) => a.startsWith("--track="));
+const extra = process.argv.slice(4).filter((a) => a !== trackArg);
+const track = trackArg?.slice("--track=".length) || "internal";
 const live = job === "release";
 const variant = live ? "production" : "beta";
 const branch = live ? "amplify" : "dev";
@@ -38,8 +44,10 @@ const appName = live ? "ELUE" : "ELUEBeta";
 const bundle = live ? "com.elueiq.app" : "com.elueiq.app.beta";
 
 const say = (s) => console.log(`\n\x1b[1m▸ ${s}\x1b[0m`);
+let onFail = () => {};
 const fail = (s) => {
   console.error(`\n\x1b[31m✗ ${s}\x1b[0m\n`);
+  onFail(); // a live job puts the repo back on dev before stopping
   process.exit(1);
 };
 function run(cmd, args, opts = {}) {
@@ -142,6 +150,84 @@ async function signingEnv() {
   return { ...e, ORG_GRADLE_PROJECT_ELUE_UPLOAD_STORE_PASSWORD: store, ORG_GRADLE_PROJECT_ELUE_UPLOAD_KEY_PASSWORD: key };
 }
 
+// ---- Google Play upload ----------------------------------------------------------------------
+
+// Google Play Developer API with the service account's key (read here on the Mac, never printed):
+// a signed token → a new edit → upload the .aab → put it on the track → commit. A new app that
+// Google still calls «draft» only takes draft releases: then it goes up as a draft to roll out
+// by hand in Play Console.
+async function googleToken(key) {
+  const b64 = (o) => Buffer.from(typeof o === "string" ? o : JSON.stringify(o)).toString("base64url");
+  const t = Math.floor(Date.now() / 1000);
+  const unsigned = `${b64({ alg: "RS256", typ: "JWT" })}.${b64({
+    iss: key.client_email,
+    scope: "https://www.googleapis.com/auth/androidpublisher",
+    aud: "https://oauth2.googleapis.com/token",
+    iat: t,
+    exp: t + 3600,
+  })}`;
+  const sig = createSign("RSA-SHA256").update(unsigned).sign(key.private_key).toString("base64url");
+  const r = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: `${unsigned}.${sig}` }),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.access_token) fail(`Google sign-in for the Play upload failed: ${j.error_description ?? j.error ?? r.status}`);
+  return j.access_token;
+}
+
+async function playUpload(file) {
+  let key;
+  try {
+    key = JSON.parse(readFileSync(PLAY_KEY, "utf8"));
+  } catch {
+    fail(`${PLAY_KEY} isn't a service-account key file (.json from Google Cloud).`);
+  }
+  const token = await googleToken(key);
+  const app = `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${bundle}`;
+  const upload = `https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications/${bundle}`;
+  const call = async (method, url, body, type = "application/json") => {
+    const r = await fetch(url, { method, headers: { Authorization: `Bearer ${token}`, ...(body ? { "Content-Type": type } : {}) }, body });
+    const text = await r.text();
+    if (!r.ok) {
+      let msg = text;
+      try {
+        msg = JSON.parse(text).error?.message ?? text;
+      } catch {}
+      throw new Error(`${r.status} ${msg}`.slice(0, 600));
+    }
+    return text ? JSON.parse(text) : {};
+  };
+  const attempt = async (status) => {
+    const edit = await call("POST", `${app}/edits`, "{}");
+    say(`Google Play: uploading ${basename(file)} (${status === "draft" ? "as a draft" : track})`);
+    const bundleUp = await call("POST", `${upload}/edits/${edit.id}/bundles?uploadType=media`, readFileSync(file), "application/octet-stream");
+    await call(
+      "PUT",
+      `${app}/edits/${edit.id}/tracks/${track}`,
+      JSON.stringify({ track, releases: [{ name: `${version} (${bundleUp.versionCode})`, versionCodes: [String(bundleUp.versionCode)], status }] }),
+    );
+    await call("POST", `${app}/edits/${edit.id}:commit`);
+    return status;
+  };
+  try {
+    return await attempt("completed");
+  } catch (e) {
+    if (/draft/i.test(e.message)) {
+      try {
+        return await attempt("draft");
+      } catch (e2) {
+        fail(`Google Play upload failed: ${e2.message}`);
+      }
+    }
+    const hint = /permission|403|401/i.test(e.message)
+      ? "\n  The service account needs ÉLUE in Play Console → Users and permissions, with release permissions (RELEASE.md → «Google Play upload»)."
+      : "";
+    fail(`Google Play upload failed: ${e.message}${hint}\n  The .aab is in ${file}: you can drag it into Play Console by hand.`);
+  }
+}
+
 // ---- The jobs --------------------------------------------------------------------------------
 
 async function main() {
@@ -149,6 +235,7 @@ async function main() {
     fail("Use: npm run dev | dev:android | check | check:android | build:ios | build:android | release:ios | release:android");
   }
   syncBranch();
+  onFail = () => backToDev();
   try {
     if (job === "dev" || job === "check") {
       prebuild(platform, { clean: false });
@@ -198,8 +285,17 @@ async function main() {
     if (live) {
       const file = join(OUT, `ELUE-${version}-${ANDROID_BUILD}.aab`);
       copyFileSync(join(NATIVE, "android/app/build/outputs/bundle/release/app-release.aab"), file);
-      spawnSync("open", ["-R", file]);
-      say(`Ready: ${file}\n  Drag it into Play Console → Testing (or Production) → Create new release.`);
+      if (existsSync(PLAY_KEY)) {
+        const status = await playUpload(file);
+        say(
+          status === "completed"
+            ? `Google Play: ÉLUE ${version} (${ANDROID_BUILD}) is live on the «${track}» track.`
+            : `Google Play: ÉLUE ${version} (${ANDROID_BUILD}) is on the «${track}» track as a draft. Play Console → that track → Review release → Start rollout.`,
+        );
+      } else {
+        spawnSync("open", ["-R", file]);
+        say(`Ready: ${file}\n  Drag it into Play Console → Testing (or Production) → Create new release.\n  To upload automatically next time: RELEASE.md → «Google Play upload».`);
+      }
     } else {
       const file = join(OUT, `ELUE-Beta-${version}-${ANDROID_BUILD}.apk`);
       copyFileSync(join(NATIVE, "android/app/build/outputs/apk/release/app-release.apk"), file);

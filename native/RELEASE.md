@@ -27,13 +27,31 @@ version people see (`version` in `app.json`, e.g. `1.4.0`) is yours to change fo
 | `npm run build:ios` | ÉLUE Beta: archive + upload to **TestFlight**, no Xcode clicks |
 | `npm run build:android` | ÉLUE Beta APK (in `native/build/`), installed on the emulator / phone if one is on |
 | `npm run release:ios` | ÉLUE (live, `amplify` branch): archive + upload to **App Store Connect** → then Submit for Review there |
-| `npm run release:android` | ÉLUE (live): the signed `.aab` in `native/build/` → drag it into Play Console |
+| `npm run release:android` | ÉLUE (live, `amplify` branch): signed `.aab` → uploaded to Google Play **Internal testing** (`-- --track=alpha` = Closed testing, `-- --track=production`). Without the Play key below: the `.aab` opens in Finder to drag into Play Console |
 
 - To pick the simulator: `npm run dev -- --device` (or `npm run check -- --device`).
 - `build:ios` / `release:ios` upload with the Apple account signed in to Xcode (Xcode → Settings → Accounts).
 - Android builds ask for the upload key's passwords (typed hidden, never saved). To skip the
   question, put them once in `~/.gradle/gradle.properties` on the Mac:
   `ELUE_UPLOAD_STORE_PASSWORD=…` and `ELUE_UPLOAD_KEY_PASSWORD=…`
+
+### Google Play upload (one-time setup)
+
+`release:android` uploads by itself once a Google service-account key is on the Mac. You make the
+key yourself; it never goes to Claude, into the repo, or into chat.
+
+1. **Google Cloud Console** (console.cloud.google.com), with the Google account that owns the Play
+   developer account: pick a project (or create one, e.g. «elue-play») → APIs & Services → Library →
+   **Google Play Android Developer API** → **Enable**.
+2. IAM & Admin → **Service accounts** → **Create service account** (name e.g. `play-upload`, no roles
+   needed) → open it → **Keys** → Add key → Create new key → **JSON**. A `.json` file downloads.
+3. Move it to **`~/DEV/Keys/play-upload.json`** (next to `elue-release.jks`). Keep a backup; never share it.
+4. **Play Console** → Users and permissions → **Invite new users** → the service account's email
+   (`play-upload@<project>.iam.gserviceaccount.com`, in the JSON as `client_email`) → App permissions
+   → add **ÉLUE** → tick **Release apps to testing tracks** (and **Release to production…** if you
+   want `--track=production`) → Invite user.
+5. Run `npm run release:android`. If Google answers «permission denied» right after step 4, wait and
+   try again later: a new service account can take a while to be accepted by Google Play.
 - `release:*` needs the live website/backend deployed first ("deploy", section 3a).
 
 The manual steps below do the same thing by hand.
