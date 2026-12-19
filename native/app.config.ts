@@ -82,13 +82,14 @@ const withUploadKey: ConfigPlugin = (config) =>
     return c;
   });
 
-// iPhone: the window. Since Expo SDK 58 (iOS 27) the app's window is made by SceneDelegate, which
-// UIKit finds by the class name in Info.plist. The template names it «<module>.SceneDelegate»;
-// built with Xcode 27.3 for the iOS 27.2 simulator that name found nothing: no window, a black
-// screen after the splash, no crash, no error. The class also carries the plain Objective-C name
-// «SceneDelegate» (@objc(SceneDelegate) in the template), which always resolves, so Info.plist
-// uses that. Two log lines (Console app → the simulator or phone → search «ELUE:») show the
-// class was found and the window was made, so a black screen can be told apart in a minute.
+// iPhone: the window. Since Expo SDK 58 (iOS 27) the window is made by SceneDelegate, which UIKit
+// should call when the app's scene connects. Built with Xcode 27.3 for the iOS 27.2 simulator it
+// never is: the class is found (log «ELUE: launch … found»), the scene connects, but nothing makes
+// a window, React Native never starts (2 threads, idle) and the screen stays black after the splash.
+// Safety net: when the scene becomes active and no window exists, the app delegate makes one and
+// starts React Native itself, the same two calls Expo's SceneDelegate makes. Where
+// the SceneDelegate works (the phones running 1.3.0) the window already exists and this does
+// nothing. Logs (Console app → simulator/phone → search «ELUE:») show which path ran.
 const SCENE_CLASS = "SceneDelegate";
 const withSceneWindow: ConfigPlugin = (config) => {
   config = withInfoPlist(config, (c) => {
@@ -97,14 +98,29 @@ const withSceneWindow: ConfigPlugin = (config) => {
     return c;
   });
   config = withAppDelegate(config, (c) => {
-    const ret = "    return super.application(application, didFinishLaunchingWithOptions: launchOptions)";
+    const ret = "    return super.application(application, didFinishLaunchingWithOptions: launchOptions)\n  }\n";
     if (c.modResults.language === "swift" && !c.modResults.contents.includes("ELUE: launch") && c.modResults.contents.includes(ret)) {
       c.modResults.contents = c.modResults.contents.replace(
         ret,
-        `    let roles = ((Bundle.main.object(forInfoDictionaryKey: "UIApplicationSceneManifest") as? [String: Any])?["UISceneConfigurations"] as? [String: Any])?["UIWindowSceneSessionRoleApplication"] as? [[String: Any]]
+        `    // ÉLUE: safety net for the iOS 27 scene start-up (app.config.ts, withSceneWindow).
+    let roles = ((Bundle.main.object(forInfoDictionaryKey: "UIApplicationSceneManifest") as? [String: Any])?["UISceneConfigurations"] as? [String: Any])?["UIWindowSceneSessionRoleApplication"] as? [[String: Any]]
     let sceneClass = roles?.first?["UISceneDelegateClassName"] as? String ?? "(none)"
     NSLog("ELUE: launch, scene delegate %@ %@", sceneClass, NSClassFromString(sceneClass) == nil ? "NOT FOUND" : "found")
-${ret}`,
+    NotificationCenter.default.addObserver(self, selector: #selector(elueSceneDidActivate(_:)), name: UIScene.didActivateNotification, object: nil)
+${ret}
+  // ÉLUE: the scene is on screen. If nothing made a window (the scene delegate was never called),
+  // make it here and start React Native, as Expo's SceneDelegate would have.
+  @objc func elueSceneDidActivate(_ note: Notification) {
+    guard let scene = note.object as? UIWindowScene else { return }
+    let sceneDelegate = scene.delegate.map { String(describing: type(of: $0)) } ?? "none"
+    NSLog("ELUE: scene active, delegate %@, windows %ld", sceneDelegate, scene.windows.count)
+    guard window == nil, scene.keyWindow == nil, let factory = reactNativeFactory else { return }
+    let window = UIWindow(windowScene: scene)
+    self.window = window
+    factory.startReactNative(withModuleName: reactNativeFactoryModuleName, in: window, initialProperties: nil, launchOptions: nil)
+    NSLog("ELUE: window made by the app delegate")
+  }
+`,
       );
     }
     return c;
@@ -122,8 +138,9 @@ ${ret}`,
               "  // Extension point for config plugins.\n",
               `  // Extension point for config plugins.
   override func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
+    NSLog("ELUE: scene delegate called")
     super.scene(scene, willConnectTo: session, options: connectionOptions)
-    NSLog("ELUE: window %@", window == nil ? "MISSING" : "made")
+    NSLog("ELUE: window %@ by the scene delegate", window == nil ? "MISSING" : "made")
   }
 `,
             ),
