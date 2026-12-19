@@ -84,12 +84,13 @@ const withUploadKey: ConfigPlugin = (config) =>
 
 // iPhone: the window. Since Expo SDK 58 (iOS 27) the window is made by SceneDelegate, which UIKit
 // should call when the app's scene connects. Built with Xcode 27.3 for the iOS 27.2 simulator it
-// never is: the class is found (log «ELUE: launch … found»), the scene connects, but nothing makes
-// a window, React Native never starts (2 threads, idle) and the screen stays black after the splash.
+// never is: the class is found, but the scene's delegate turns out to be SwiftUI's AppSceneDelegate
+// (log «ELUE: scene active, delegate AppSceneDelegate, windows 0»), so nothing makes a window,
+// React Native never starts and the screen stays black after the splash (19 Dec 2026).
 // Safety net: when the scene becomes active and no window exists, the app delegate makes one and
-// starts React Native itself, the same two calls Expo's SceneDelegate makes. Where
-// the SceneDelegate works (the phones running 1.3.0) the window already exists and this does
-// nothing. Logs (Console app → simulator/phone → search «ELUE:») show which path ran.
+// starts React Native itself, the same two calls Expo's SceneDelegate makes. Where the
+// SceneDelegate works the window already exists and this does nothing. Logs (Console app →
+// simulator/phone → search «ELUE:») say which one made the window.
 const SCENE_CLASS = "SceneDelegate";
 const withSceneWindow: ConfigPlugin = (config) => {
   config = withInfoPlist(config, (c) => {

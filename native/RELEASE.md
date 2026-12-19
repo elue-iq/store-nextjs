@@ -187,4 +187,4 @@ open -a "Android Studio" android
 | Changes from the admin don't show in the live app | not deployed yet | step 3a |
 | «… · error: …» under the logo (Beta only) | the product list didn't load | send Claude that line |
 | Upload refused: build number already used | number not raised | step 0 |
-| iPhone: black screen right after the splash | the app made no window (iOS 27 scene start-up) | Console app → the simulator/phone → search `ELUE:`. «scene delegate … NOT FOUND» or no «ELUE: window made» line: send Claude those lines |
+| iPhone: black screen right after the splash | no window was made (iOS 27 scene start-up) | Console app → the simulator/phone → search `ELUE:`. Normal: «ELUE: window made by …». If that line is missing, send Claude the `ELUE:` lines |
