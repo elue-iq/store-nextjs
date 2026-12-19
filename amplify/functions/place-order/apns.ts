@@ -108,7 +108,9 @@ function post(session: ClientHttp2Session, token: string, jwt: string, body: str
         reason = String((JSON.parse(data) as { reason?: string }).reason ?? "");
       } catch {}
       // The app was removed, or the token belongs to the other Apple server (see below).
-      resolve({ ok: false, gone: status === 410 || reason === "Unregistered", status, reason });
+      // DeviceTokenNotForTopic: the token was made by another app (e.g. the App Store app's token saved on the
+      // test site), so it can never receive from this site: dropped like an uninstalled app; the app registers again.
+      resolve({ ok: false, gone: status === 410 || reason === "Unregistered" || reason === "DeviceTokenNotForTopic", status, reason });
     });
     req.on("error", (e) => {
       clearTimeout(timer);
